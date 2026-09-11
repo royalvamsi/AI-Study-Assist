@@ -1,0 +1,128 @@
+import os
+import shutil
+import uuid
+from typing import Optional
+from fastapi import FastAPI, UploadFile, File, Form, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
+
+from rag import ingest_document, retrieve, get_stats
+from llm import ask_llm
+from agent import route_agent
+
+app = FastAPI(
+    title="AI Study Assistant API",
+    description="RAG-powered document question answering and study tool router",
+    version="1.0.0"
+)
+
+# Enable CORS for Vite frontend
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+DOCUMENTS_DIR = os.path.join(os.path.dirname(__file__), "documents")
+os.makedirs(DOCUMENTS_DIR, exist_ok=True)
+
+class AgentRequest(BaseModel):
+    action: str
+    payload: str
+    num_questions: Optional[int] = 3
+
+@app.get("/")
+async def root():
+    return {
+        "status": "online",
+        "service": "AI Study Assistant Backend",
+        "endpoints": ["/upload", "/ask", "/agent", "/stats", "/health"]
+    }
+
+@app.get("/health")
+async def health():
+    stats = get_stats()
+    has_groq = bool(os.getenv("GROQ_API_KEY", "").strip())
+    return {
+        "status": "healthy",
+        "vector_store": stats,
+        "groq_configured": has_groq
+    }
+
+@app.get("/stats")
+async def stats():
+    return get_stats()
+
+@app.post("/upload")
+async def upload_pdf(file: UploadFile = File(...)):
+    """Upload and process a study PDF into vector chunks."""
+    if not file.filename.lower().endswith(".pdf"):
+        raise HTTPException(status_code=400, detail="Only PDF files are supported.")
+    
+    doc_id = str(uuid.uuid4())[:8]
+    sanitized_filename = f"{doc_id}_{file.filename}"
+    file_path = os.path.join(DOCUMENTS_DIR, sanitized_filename)
+
+    try:
+        with open(file_path, "wb") as buffer:
+            shutil.copyfileobj(file.file, buffer)
+        
+        num_chunks = ingest_document(file_path, doc_id=doc_id)
+        return {
+            "success": True,
+            "filename": file.filename,
+            "doc_id": doc_id,
+            "chunks_ingested": num_chunks,
+            "message": f"Successfully indexed {num_chunks} chunks from '{file.filename}'"
+        }
+    except Exception as e:
+        if os.path.exists(file_path):
+            os.remove(file_path)
+        raise HTTPException(status_code=500, detail=f"Failed to process document: {str(e)}")
+
+@app.post("/ask")
+async def ask_question(question: str = Form(...), top_k: int = Form(4)):
+    """Semantic retrieval and grounded LLM answer generation."""
+    q = question.strip()
+    if not q:
+        raise HTTPException(status_code=400, detail="Question cannot be empty.")
+    
+    try:
+        chunks = retrieve(q, top_k=top_k)
+        if not chunks:
+            return {
+                "answer": "No study documents have been uploaded yet, or no relevant content matches your query. Please upload a PDF first.",
+                "sources": [],
+                "chunks_found": 0
+            }
+        
+        answer = ask_llm(q, chunks)
+        return {
+            "question": q,
+            "answer": answer,
+            "sources": chunks[:3],
+            "chunks_found": len(chunks)
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"An error occurred: {str(e)}")
+
+@app.post("/agent")
+async def agent_endpoint(
+    action: str = Form(...),
+    payload: str = Form(...),
+    num_questions: int = Form(3)
+):
+    """
+    Tool-calling Agent endpoint.
+    Actions supported: 'quiz', 'explain', 'summarize'
+    """
+    if not payload.strip():
+        raise HTTPException(status_code=400, detail="Payload (topic or concept) cannot be empty.")
+    
+    try:
+        result = route_agent(action=action, payload=payload, num_questions=num_questions)
+        return result
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Agent error: {str(e)}")

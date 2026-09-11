@@ -1,0 +1,20 @@
+# Environments
+venv/
+.env
+__pycache__/
+*.pyc
+
+# Vector database & storage
+chroma_db/
+backend/chroma_db/
+backend/documents/
+documents/
+
+# Node dependencies & builds
+node_modules/
+dist/
+.vite/
+
+# OS files
+.DS_Store
+Thumbs.db
