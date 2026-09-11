@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import axios from "axios";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -16,7 +16,11 @@ import {
   Check,
   X,
   Filter,
-  Globe
+  Globe,
+  Sun,
+  Moon,
+  Inbox,
+  Copy
 } from "lucide-react";
 
 const API_BASE = "http://localhost:8000";
@@ -27,6 +31,15 @@ export default function App() {
   const [uploadStatus, setUploadStatus] = useState(null); // { success: bool, message: str, chunks: int }
   const [uploading, setUploading] = useState(false);
   const [dbStats, setDbStats] = useState({ total_chunks: 0 });
+
+  // Theme State
+  const [theme, setTheme] = useState(() => localStorage.getItem("theme") || "dark");
+
+  // Toast Notifications
+  const [toasts, setToasts] = useState([]);
+
+  // Auto-scroll ref
+  const answerRef = useRef(null);
 
   // Document Scoping State
   const [documents, setDocuments] = useState([]);
@@ -50,6 +63,44 @@ export default function App() {
   const [toolTopic, setToolTopic] = useState("");
   const [toolLoading, setToolLoading] = useState(false);
   const [toolResult, setToolResult] = useState(null);
+
+  useEffect(() => {
+    document.documentElement.setAttribute("data-theme", theme);
+    localStorage.setItem("theme", theme);
+  }, [theme]);
+
+  const showToast = (message, type = "info", duration = 3500) => {
+    const id = Date.now() + Math.random();
+    setToasts((prev) => [...prev, { id, message, type }]);
+    setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, duration);
+  };
+
+  const removeToast = (id) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  };
+
+  const highlightMatchedTerms = (text, query) => {
+    if (!text || !query) return text;
+    const stopWords = new Set(["what", "when", "where", "which", "who", "whom", "this", "that", "from", "with", "have", "more", "does", "explain", "about", "your", "their", "there", "they", "some", "tell", "show", "give"]);
+    const terms = query
+      .toLowerCase()
+      .split(/\s+/)
+      .map((w) => w.replace(/[^a-z0-9]/g, ""))
+      .filter((w) => w.length > 2 && !stopWords.has(w));
+    if (terms.length === 0) return text;
+
+    const regex = new RegExp(`(${terms.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`, "gi");
+    const parts = text.split(regex);
+    return parts.map((part, i) =>
+      terms.some((t) => t.toLowerCase() === part.toLowerCase()) ? (
+        <mark key={i} className="match-highlight">{part}</mark>
+      ) : (
+        part
+      )
+    );
+  };
 
   useEffect(() => {
     fetchStats();
@@ -92,16 +143,19 @@ export default function App() {
         chunks: res.data.chunks_ingested,
         used_ocr: res.data.used_ocr
       });
+      showToast(res.data.message || "Document uploaded and indexed successfully!", "success");
       await fetchStats();
       await fetchDocuments();
       if (res.data.doc_id) {
         setSelectedDocId(res.data.doc_id);
       }
     } catch (err) {
+      const errorMsg = err.response?.data?.detail || "Upload failed. Make sure backend is running.";
       setUploadStatus({
         success: false,
-        message: err.response?.data?.detail || "Upload failed. Make sure backend is running."
+        message: errorMsg
       });
+      showToast(errorMsg, "error");
     } finally {
       setUploading(false);
     }
@@ -113,6 +167,11 @@ export default function App() {
     setQaLoading(true);
     const currentScope = selectedDocId;
     setQaResult({ answer: "", sources: [], scopeDoc: currentScope });
+
+    // Smooth scroll down to answer area
+    setTimeout(() => {
+      answerRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 100);
 
     try {
       // Stream the answer token by token with scoped doc_id
@@ -156,11 +215,13 @@ export default function App() {
         // Sources are optional — streaming answer already displayed
       }
     } catch (err) {
+      const errText = "Failed to connect to assistant: " + err.message;
       setQaResult({
-        answer: "Failed to connect to assistant: " + err.message,
+        answer: errText,
         sources: [],
         scopeDoc: currentScope,
       });
+      showToast(errText, "error");
     } finally {
       setQaLoading(false);
     }
@@ -182,11 +243,18 @@ export default function App() {
 
       const res = await axios.post(`${API_BASE}/agent`, formData);
       setQuizData(res.data);
+      if (res.data?.error) {
+        showToast(res.data.error, "error");
+      } else {
+        showToast(`Quiz generated with ${res.data?.questions?.length || numQuestions} questions!`, "success");
+      }
     } catch (err) {
+      const errText = "Failed to generate quiz: " + (err.response?.data?.detail || err.message);
       setQuizData({
-        error: "Failed to generate quiz: " + (err.response?.data?.detail || err.message),
+        error: errText,
         questions: []
       });
+      showToast(errText, "error");
     } finally {
       setQuizLoading(false);
     }
@@ -219,10 +287,17 @@ export default function App() {
 
       const res = await axios.post(`${API_BASE}/agent`, formData);
       setToolResult(res.data);
+      if (res.data?.error) {
+        showToast(res.data.error, "error");
+      } else {
+        showToast(`${toolAction === "explain" ? "Explanation" : "Summary"} generated!`, "success");
+      }
     } catch (err) {
+      const errText = "Tool error: " + (err.response?.data?.detail || err.message);
       setToolResult({
-        error: "Tool error: " + (err.response?.data?.detail || err.message)
+        error: errText
       });
+      showToast(errText, "error");
     } finally {
       setToolLoading(false);
     }
@@ -242,9 +317,18 @@ export default function App() {
           </div>
         </div>
 
-        <div className="status-badge">
-          <div className="status-dot"></div>
-          <span>{dbStats.total_chunks} Chunks Indexed</span>
+        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+          <button 
+            className="theme-toggle-btn"
+            onClick={() => setTheme((t) => (t === "dark" ? "light" : "dark"))}
+            title={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
+          >
+            {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
+          </button>
+          <div className="status-badge">
+            <div className="status-dot"></div>
+            <span>{dbStats.total_chunks} Chunks Indexed</span>
+          </div>
         </div>
       </header>
 
@@ -419,7 +503,13 @@ export default function App() {
               className="text-input"
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
-              placeholder="e.g. What is the main function of the mitochondria in cells?"
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  handleAsk(e);
+                }
+              }}
+              placeholder="e.g. What is the main function of the mitochondria in cells? (Press Enter to ask)"
             />
             <button 
               type="submit" 
@@ -431,8 +521,32 @@ export default function App() {
             </button>
           </form>
 
-          {qaResult && (
-            <div className="answer-box">
+          {/* Loading Skeleton */}
+          {qaLoading && (!qaResult || !qaResult.answer) && (
+            <div className="answer-box" style={{ marginTop: 20 }} ref={answerRef}>
+              <div className="skeleton-box skeleton-line" style={{ width: "32%", height: 16, marginBottom: 16 }}></div>
+              <div className="skeleton-box skeleton-line" style={{ width: "96%" }}></div>
+              <div className="skeleton-box skeleton-line" style={{ width: "88%" }}></div>
+              <div className="skeleton-box skeleton-line" style={{ width: "78%" }}></div>
+              <div className="skeleton-box skeleton-line" style={{ width: "62%" }}></div>
+            </div>
+          )}
+
+          {/* Friendly Empty State */}
+          {dbStats.total_chunks === 0 && !qaLoading && !qaResult && (
+            <div className="empty-state-card">
+              <div className="empty-state-icon">
+                <Inbox size={26} />
+              </div>
+              <div className="empty-state-title">No Study Documents Ingested Yet</div>
+              <div className="empty-state-subtitle">
+                Upload your lecture slides, syllabus, or PDF notes above. Your questions will be grounded strictly in your materials.
+              </div>
+            </div>
+          )}
+
+          {qaResult && qaResult.answer && (
+            <div className="answer-box" ref={answerRef}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
                 <div style={{ fontWeight: 600, color: "var(--accent-blue)", fontSize: "13px" }}>
                   AI TUTOR RESPONSE
@@ -452,6 +566,32 @@ export default function App() {
                 </ReactMarkdown>
               </div>
 
+              {/* Action Buttons: Copy & Regenerate */}
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 14, paddingTop: 10, borderTop: "1px solid var(--border-color)" }}>
+                <button
+                  type="button"
+                  className="secondary-btn"
+                  onClick={() => {
+                    navigator.clipboard.writeText(qaResult.answer);
+                    showToast("Answer copied to clipboard!", "info");
+                  }}
+                  title="Copy answer"
+                >
+                  <Copy size={13} />
+                  <span>Copy</span>
+                </button>
+                <button
+                  type="button"
+                  className="secondary-btn"
+                  onClick={(e) => handleAsk(e)}
+                  disabled={qaLoading}
+                  title="Regenerate this response"
+                >
+                  <RefreshCw size={13} className={qaLoading ? "spinner" : ""} />
+                  <span>Regenerate</span>
+                </button>
+              </div>
+
               {qaResult.sources && qaResult.sources.length > 0 && (
                 <div className="sources-container">
                   <span style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)" }}>
@@ -460,7 +600,7 @@ export default function App() {
                   {qaResult.sources.map((src, i) => (
                     <div key={i} className="source-card">
                       <span className="source-tag">Source Chunk #{i + 1}</span>
-                      <p>"{src.slice(0, 220)}..."</p>
+                      <p>"{highlightMatchedTerms(src.slice(0, 240), question)}..."</p>
                     </div>
                   ))}
                 </div>
@@ -667,6 +807,18 @@ export default function App() {
           )}
         </div>
       )}
+
+      {/* Floating Toast Notification Container */}
+      <div className="toast-container">
+        {toasts.map((t) => (
+          <div key={t.id} className={`toast toast-${t.type}`}>
+            <span>{t.message}</span>
+            <button className="toast-close-btn" onClick={() => removeToast(t.id)}>
+              <X size={14} />
+            </button>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
