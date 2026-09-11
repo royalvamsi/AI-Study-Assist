@@ -3,11 +3,12 @@ import shutil
 import uuid
 from typing import Optional
 from fastapi import FastAPI, UploadFile, File, Form, HTTPException
+from fastapi.responses import StreamingResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from rag import ingest_document, retrieve, get_stats
-from llm import ask_llm
+from llm import ask_llm, get_groq_client
 from agent import route_agent
 from cache import get_cached_answer, set_cached_answer, clear_cache, cache_stats
 
@@ -121,6 +122,51 @@ async def ask_question(question: str = Form(...), top_k: int = Form(4)):
 @app.get("/cache-stats")
 async def get_cache_stats():
     return cache_stats()
+
+@app.post("/ask-stream")
+async def ask_stream(question: str = Form(...)):
+    """Streaming version of /ask — returns tokens as they are generated."""
+    q = question.strip()
+    if not q:
+        raise HTTPException(status_code=400, detail="Question cannot be empty.")
+    
+    chunks = retrieve(q)
+    if not chunks:
+        def empty_gen():
+            yield "No study documents have been uploaded yet, or no relevant content matches your query."
+        return StreamingResponse(empty_gen(), media_type="text/plain")
+    
+    context = "\n\n---\n\n".join(chunks)
+    prompt = f"""You are an expert AI Study Assistant. Answer the question using ONLY the provided context.
+If the answer is not in the context, say so. Be clear, concise, and educational.
+
+Context:
+{context}
+
+Question: {q}
+
+Answer:"""
+
+    def generate():
+        try:
+            client = get_groq_client()
+            stream = client.chat.completions.create(
+                model="openai/gpt-oss-20b",
+                messages=[
+                    {"role": "system", "content": "You are a precise, grounded educational study assistant."},
+                    {"role": "user", "content": prompt}
+                ],
+                temperature=0.2,
+                stream=True,
+            )
+            for chunk in stream:
+                content = chunk.choices[0].delta.content
+                if content:
+                    yield content
+        except Exception as e:
+            yield f"\n\n[Error: {str(e)}]"
+    
+    return StreamingResponse(generate(), media_type="text/plain")
 
 @app.post("/agent")
 async def agent_endpoint(

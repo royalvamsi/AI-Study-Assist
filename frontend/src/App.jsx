@@ -87,17 +87,50 @@ export default function App() {
     e?.preventDefault();
     if (!question.trim()) return;
     setQaLoading(true);
-    setQaResult(null);
+    setQaResult({ answer: "", sources: [] });
 
     try {
+      // Stream the answer token by token
       const formData = new FormData();
       formData.append("question", question);
-      const res = await axios.post(`${API_BASE}/ask`, formData);
-      setQaResult(res.data);
+      const response = await fetch(`${API_BASE}/ask-stream`, {
+        method: "POST",
+        body: formData,
+      });
+
+      if (!response.ok) {
+        throw new Error(`Server error: ${response.status}`);
+      }
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let fullAnswer = "";
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        const text = decoder.decode(value, { stream: true });
+        fullAnswer += text;
+        setQaResult((prev) => ({ ...prev, answer: fullAnswer }));
+      }
+
+      // Fetch sources via the sync endpoint (from cache, should be fast)
+      try {
+        const srcForm = new FormData();
+        srcForm.append("question", question);
+        const srcRes = await axios.post(`${API_BASE}/ask`, srcForm);
+        setQaResult((prev) => ({
+          ...prev,
+          sources: srcRes.data.sources || [],
+          cached: srcRes.data.cached,
+        }));
+      } catch {
+        // Sources are optional — streaming answer already displayed
+      }
     } catch (err) {
       setQaResult({
-        answer: "Failed to connect to assistant: " + (err.response?.data?.detail || err.message),
-        sources: []
+        answer: "Failed to connect to assistant: " + err.message,
+        sources: [],
       });
     } finally {
       setQaLoading(false);
