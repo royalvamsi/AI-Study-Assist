@@ -1,13 +1,13 @@
 import os
 import shutil
 import uuid
-from typing import Optional
+from typing import Optional, List
 from fastapi import FastAPI, UploadFile, File, Form, HTTPException
 from fastapi.responses import StreamingResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-from rag import ingest_document, retrieve, get_stats, get_documents
+from rag import ingest_document, retrieve, get_stats, get_documents, delete_document
 from llm import ask_llm, get_groq_client, SYSTEM_PROMPT
 from agent import route_agent
 from cache import get_cached_answer, set_cached_answer, clear_cache, cache_stats
@@ -33,6 +33,8 @@ app.add_middleware(
 
 DOCUMENTS_DIR = os.path.join(os.path.dirname(__file__), "documents")
 os.makedirs(DOCUMENTS_DIR, exist_ok=True)
+
+ALLOWED_EXTENSIONS = {".pdf", ".docx", ".pptx", ".txt", ".md"}
 
 class AgentRequest(BaseModel):
     action: str
@@ -94,11 +96,15 @@ async def list_documents():
     }
 
 @app.post("/upload")
-async def upload_pdf(file: UploadFile = File(...)):
-    """Upload and process a study PDF into vector chunks with document tracking."""
+async def upload_document(file: UploadFile = File(...)):
+    """Upload and process a study document (.pdf, .docx, .pptx, .txt, .md) into vector chunks."""
     global current_doc_id
-    if not file.filename.lower().endswith(".pdf"):
-        raise HTTPException(status_code=400, detail="Only PDF files are supported.")
+    ext = os.path.splitext(file.filename)[1].lower()
+    if ext not in ALLOWED_EXTENSIONS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported file format '{ext}'. Allowed formats: {', '.join(sorted(ALLOWED_EXTENSIONS))}"
+        )
     
     doc_id = str(uuid.uuid4())[:8]
     sanitized_filename = f"{doc_id}_{file.filename}"
@@ -128,6 +134,76 @@ async def upload_pdf(file: UploadFile = File(...)):
         if os.path.exists(file_path):
             os.remove(file_path)
         raise HTTPException(status_code=500, detail=f"Failed to process document: {str(e)}")
+
+@app.post("/upload-batch")
+async def upload_batch(files: List[UploadFile] = File(...)):
+    """Upload and process multiple study documents (.pdf, .docx, .pptx, .txt, .md) concurrently."""
+    global current_doc_id
+    results = []
+    total_chunks = 0
+
+    for file in files:
+        ext = os.path.splitext(file.filename)[1].lower()
+        if ext not in ALLOWED_EXTENSIONS:
+            results.append({
+                "filename": file.filename,
+                "success": False,
+                "error": f"Unsupported format '{ext}'. Allowed: {', '.join(sorted(ALLOWED_EXTENSIONS))}"
+            })
+            continue
+
+        doc_id = str(uuid.uuid4())[:8]
+        sanitized_filename = f"{doc_id}_{file.filename}"
+        file_path = os.path.join(DOCUMENTS_DIR, sanitized_filename)
+
+        try:
+            with open(file_path, "wb") as buffer:
+                shutil.copyfileobj(file.file, buffer)
+            
+            num_chunks, used_ocr = ingest_document(file_path, doc_id=doc_id, filename=file.filename)
+            current_doc_id = doc_id
+            total_chunks += num_chunks
+            results.append({
+                "filename": file.filename,
+                "doc_id": doc_id,
+                "success": True,
+                "chunks_ingested": num_chunks,
+                "used_ocr": used_ocr
+            })
+        except Exception as e:
+            if os.path.exists(file_path):
+                os.remove(file_path)
+            results.append({
+                "filename": file.filename,
+                "success": False,
+                "error": str(e)
+            })
+
+    clear_cache()
+    return {
+        "success": any(r.get("success") for r in results),
+        "total_files": len(files),
+        "total_chunks": total_chunks,
+        "results": results,
+        "current_doc_id": current_doc_id
+    }
+
+@app.delete("/documents/{doc_id}")
+async def delete_doc(doc_id: str):
+    """Delete an uploaded document and its vector chunks from the database."""
+    global current_doc_id
+    result = delete_document(doc_id)
+    clear_cache()
+
+    # Update current_doc_id if the deleted document was active
+    if current_doc_id == doc_id:
+        remaining = get_documents()
+        current_doc_id = remaining[-1]["doc_id"] if remaining else None
+
+    return {
+        **result,
+        "current_doc_id": current_doc_id
+    }
 
 @app.post("/ask")
 async def ask_question(

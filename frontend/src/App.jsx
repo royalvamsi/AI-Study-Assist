@@ -20,14 +20,21 @@ import {
   Sun,
   Moon,
   Inbox,
-  Copy
+  Copy,
+  Trash2,
+  ChevronDown,
+  ChevronUp,
+  Files
 } from "lucide-react";
 
 const API_BASE = "http://localhost:8000";
 
 export default function App() {
   const [activeTab, setActiveTab] = useState("qa"); // 'qa', 'quiz', 'tools'
-  const [file, setFile] = useState(null);
+  const [files, setFiles] = useState([]);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [showDocManager, setShowDocManager] = useState(true);
+  const [deletingDocId, setDeletingDocId] = useState(null);
   const [uploadStatus, setUploadStatus] = useState(null); // { success: bool, message: str, chunks: int }
   const [uploading, setUploading] = useState(false);
   const [dbStats, setDbStats] = useState({ total_chunks: 0 });
@@ -126,29 +133,68 @@ export default function App() {
     }
   };
 
+  const getFileFormatBadge = (filename = "") => {
+    const ext = filename.split(".").pop()?.toLowerCase();
+    if (ext === "pdf") return { label: "PDF", color: "#f87171", bg: "rgba(239, 68, 68, 0.15)" };
+    if (ext === "docx" || ext === "doc") return { label: "DOCX", color: "#60a5fa", bg: "rgba(59, 130, 246, 0.15)" };
+    if (ext === "pptx" || ext === "ppt") return { label: "PPTX", color: "#fb923c", bg: "rgba(249, 115, 22, 0.15)" };
+    if (ext === "txt") return { label: "TXT", color: "#34d399", bg: "rgba(16, 185, 129, 0.15)" };
+    if (ext === "md") return { label: "MD", color: "#a78bfa", bg: "rgba(168, 85, 247, 0.15)" };
+    return { label: ext?.toUpperCase() || "DOC", color: "#94a3b8", bg: "rgba(148, 163, 184, 0.15)" };
+  };
+
   const handleFileUpload = async () => {
-    if (!file) return;
+    if (!files || files.length === 0) return;
     setUploading(true);
+    setUploadProgress(15);
     setUploadStatus(null);
-    const formData = new FormData();
-    formData.append("file", file);
 
     try {
-      const res = await axios.post(`${API_BASE}/upload`, formData, {
-        headers: { "Content-Type": "multipart/form-data" }
-      });
-      setUploadStatus({
-        success: true,
-        message: res.data.message || `Processed ${res.data.chunks_ingested} chunks!`,
-        chunks: res.data.chunks_ingested,
-        used_ocr: res.data.used_ocr
-      });
-      showToast(res.data.message || "Document uploaded and indexed successfully!", "success");
+      if (files.length === 1) {
+        const formData = new FormData();
+        formData.append("file", files[0]);
+        const res = await axios.post(`${API_BASE}/upload`, formData, {
+          headers: { "Content-Type": "multipart/form-data" },
+          onUploadProgress: (progressEvent) => {
+            const percent = Math.round((progressEvent.loaded * 90) / (progressEvent.total || 1));
+            setUploadProgress(percent);
+          }
+        });
+        setUploadStatus({
+          success: true,
+          message: res.data.message || `Processed ${res.data.chunks_ingested} chunks!`,
+          chunks: res.data.chunks_ingested,
+          used_ocr: res.data.used_ocr
+        });
+        showToast(res.data.message || "Document indexed successfully!", "success");
+        if (res.data.doc_id) {
+          setSelectedDocId(res.data.doc_id);
+        }
+      } else {
+        const formData = new FormData();
+        files.forEach((f) => formData.append("files", f));
+        const res = await axios.post(`${API_BASE}/upload-batch`, formData, {
+          headers: { "Content-Type": "multipart/form-data" },
+          onUploadProgress: (progressEvent) => {
+            const percent = Math.round((progressEvent.loaded * 90) / (progressEvent.total || 1));
+            setUploadProgress(percent);
+          }
+        });
+        const succeeded = res.data.results?.filter((r) => r.success).length || 0;
+        setUploadStatus({
+          success: res.data.success,
+          message: `Processed ${succeeded}/${files.length} documents (${res.data.total_chunks} total chunks)!`,
+          chunks: res.data.total_chunks
+        });
+        showToast(`Batch upload: ${succeeded}/${files.length} documents indexed (${res.data.total_chunks} chunks)`, res.data.success ? "success" : "error");
+        if (res.data.current_doc_id) {
+          setSelectedDocId(res.data.current_doc_id);
+        }
+      }
+      setUploadProgress(100);
+      setFiles([]);
       await fetchStats();
       await fetchDocuments();
-      if (res.data.doc_id) {
-        setSelectedDocId(res.data.doc_id);
-      }
     } catch (err) {
       const errorMsg = err.response?.data?.detail || "Upload failed. Make sure backend is running.";
       setUploadStatus({
@@ -158,6 +204,28 @@ export default function App() {
       showToast(errorMsg, "error");
     } finally {
       setUploading(false);
+      setTimeout(() => setUploadProgress(0), 1200);
+    }
+  };
+
+  const handleDeleteDocument = async (docId, filename) => {
+    if (!window.confirm(`Delete "${filename}" and all its indexed chunks?`)) {
+      return;
+    }
+    setDeletingDocId(docId);
+    try {
+      const res = await axios.delete(`${API_BASE}/documents/${docId}`);
+      showToast(`Deleted "${filename}" (${res.data.chunks_deleted} chunks removed)`, "info");
+      if (selectedDocId === docId) {
+        setSelectedDocId(res.data.current_doc_id || "all");
+      }
+      await fetchStats();
+      await fetchDocuments();
+    } catch (err) {
+      const errorMsg = err.response?.data?.detail || "Failed to delete document.";
+      showToast(errorMsg, "error");
+    } finally {
+      setDeletingDocId(null);
     }
   };
 
@@ -337,47 +405,103 @@ export default function App() {
         <div className="card-header">
           <div className="card-title">
             <UploadCloud size={18} color="#818cf8" />
-            <span>Document Ingestion (PDF)</span>
+            <span>Document Ingestion (PDF, Word, Slides, Text)</span>
           </div>
-          {file && (
+          {files.length > 0 && (
             <span style={{ fontSize: "12px", color: "var(--text-secondary)" }}>
-              {(file.size / 1024).toFixed(1)} KB
+              {files.length} {files.length === 1 ? "file" : "files"} selected (
+              {(files.reduce((acc, f) => acc + f.size, 0) / 1024).toFixed(1)} KB)
             </span>
           )}
         </div>
 
-        <div className="upload-dropzone" onClick={() => document.getElementById("pdf-input").click()}>
+        <div 
+          className="upload-dropzone" 
+          onClick={() => document.getElementById("file-input").click()}
+          onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); }}
+          onDrop={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+              setFiles(Array.from(e.dataTransfer.files));
+            }
+          }}
+        >
           <input
-            id="pdf-input"
+            id="file-input"
             type="file"
-            accept=".pdf"
+            multiple
+            accept=".pdf,.docx,.pptx,.txt,.md"
             style={{ display: "none" }}
-            onChange={(e) => setFile(e.target.files[0])}
+            onChange={(e) => {
+              if (e.target.files && e.target.files.length > 0) {
+                setFiles(Array.from(e.target.files));
+              }
+            }}
           />
-          <FileText size={36} className="upload-icon" />
+          <Files size={36} className="upload-icon" />
           <p style={{ fontWeight: 500, marginBottom: 4 }}>
-            {file ? file.name : "Click to select a study PDF or notes"}
+            {files.length === 0
+              ? "Click or drag files here to index (.pdf, .docx, .pptx, .txt, .md)"
+              : `${files.length} document${files.length > 1 ? "s" : ""} selected ready for ingestion`}
           </p>
           <p style={{ fontSize: "12px", color: "var(--text-muted)" }}>
-            Automatically parsed, chunked, and embedded into local ChromaDB
+            Select multiple files at once. Auto-extracted, chunked, and stored in vector DB.
           </p>
+
+          {files.length > 0 && (
+            <div className="selected-files-summary" onClick={(e) => e.stopPropagation()}>
+              {files.map((f, i) => {
+                const badge = getFileFormatBadge(f.name);
+                return (
+                  <span key={i} className="file-pill">
+                    <span style={{ color: badge.color, fontWeight: 700, fontSize: "10px" }}>{badge.label}</span>
+                    <span>{f.name}</span>
+                    <button 
+                      type="button"
+                      style={{ background: "transparent", border: "none", color: "var(--text-muted)", cursor: "pointer", display: "flex" }}
+                      onClick={() => setFiles((prev) => prev.filter((_, idx) => idx !== i))}
+                      title="Remove file"
+                    >
+                      <X size={13} />
+                    </button>
+                  </span>
+                );
+              })}
+            </div>
+          )}
         </div>
 
-        <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 16 }}>
+        {uploading && (
+          <div className="upload-progress-container">
+            <div style={{ display: "flex", justifyContent: "space-between", fontSize: "12px", marginBottom: "5px", color: "var(--text-secondary)" }}>
+              <span>Parsing, chunking, and embedding documents...</span>
+              <span>{uploadProgress}%</span>
+            </div>
+            <div className="upload-progress-bar">
+              <div className="upload-progress-fill" style={{ width: `${uploadProgress}%` }}></div>
+            </div>
+          </div>
+        )}
+
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 16 }}>
+          <div style={{ fontSize: "12px", color: "var(--text-muted)" }}>
+            Supported formats: PDF (with OCR), DOCX, PPTX, TXT, MD
+          </div>
           <button 
             className="primary-btn" 
             onClick={handleFileUpload} 
-            disabled={!file || uploading}
+            disabled={files.length === 0 || uploading}
           >
             {uploading ? (
               <>
                 <span className="spinner"></span>
-                <span>Embedding Chunks...</span>
+                <span>Indexing {files.length} Document{files.length > 1 ? "s" : ""}...</span>
               </>
             ) : (
               <>
                 <UploadCloud size={16} />
-                <span>Ingest Document</span>
+                <span>Ingest {files.length > 0 ? `${files.length} Document${files.length > 1 ? "s" : ""}` : "Documents"}</span>
               </>
             )}
           </button>
@@ -451,6 +575,83 @@ export default function App() {
           </span>
         </div>
       </div>
+
+      {/* Document Manager Accordion / List */}
+      {documents.length > 0 && (
+        <div className="doc-manager-container">
+          <div 
+            className="doc-manager-header"
+            onClick={() => setShowDocManager((prev) => !prev)}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <Files size={15} color="#818cf8" />
+              <span>Manage Uploaded Documents ({documents.length})</span>
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+              <span style={{ fontSize: "12px", color: "var(--text-muted)" }}>
+                {showDocManager ? "Collapse" : "Expand"}
+              </span>
+              {showDocManager ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+            </div>
+          </div>
+
+          {showDocManager && (
+            <div className="doc-list">
+              {documents.map((doc) => {
+                const badge = getFileFormatBadge(doc.filename);
+                const isSelected = selectedDocId === doc.doc_id;
+                const isDeleting = deletingDocId === doc.doc_id;
+                return (
+                  <div key={doc.doc_id} className="doc-row">
+                    <div className="doc-row-left">
+                      <span style={{
+                        padding: "2px 7px",
+                        borderRadius: "4px",
+                        background: badge.bg,
+                        color: badge.color,
+                        fontWeight: 700,
+                        fontSize: "11px",
+                        letterSpacing: "0.5px"
+                      }}>
+                        {badge.label}
+                      </span>
+                      <span className="doc-row-name" title={doc.filename}>
+                        {doc.filename}
+                      </span>
+                    </div>
+
+                    <div className="doc-row-meta">
+                      <span className="doc-chunk-pill">
+                        {doc.chunks} chunks
+                      </span>
+                      <button
+                        className="secondary-btn"
+                        style={{
+                          padding: "4px 9px",
+                          fontSize: "11px",
+                          borderColor: isSelected ? "var(--accent-purple)" : "var(--border-color)",
+                          color: isSelected ? "var(--accent-purple)" : "var(--text-secondary)"
+                        }}
+                        onClick={() => setSelectedDocId(doc.doc_id)}
+                      >
+                        {isSelected ? "Active Scope" : "Scope"}
+                      </button>
+                      <button
+                        className="doc-del-btn"
+                        onClick={() => handleDeleteDocument(doc.doc_id, doc.filename)}
+                        disabled={isDeleting}
+                        title={`Delete ${doc.filename}`}
+                      >
+                        {isDeleting ? <span className="spinner" style={{ width: 12, height: 12 }}></span> : <Trash2 size={15} />}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Tabs */}
       <div className="tabs-nav">

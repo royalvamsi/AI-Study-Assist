@@ -87,6 +87,72 @@ def extract_text_with_ocr_fallback(pdf_path: str) -> Tuple[str, bool]:
 
     return text, False
 
+def extract_text_from_docx(file_path: str) -> str:
+    """Extract text from Word (.docx) documents."""
+    try:
+        import docx
+        doc = docx.Document(file_path)
+        full_text = []
+        for para in doc.paragraphs:
+            if para.text.strip():
+                full_text.append(para.text.strip())
+        for table in doc.tables:
+            for row in table.rows:
+                row_text = " | ".join(cell.text.strip() for cell in row.cells if cell.text.strip())
+                if row_text:
+                    full_text.append(row_text)
+        return "\n".join(full_text)
+    except Exception as e:
+        print(f"Error parsing docx {file_path}: {e}")
+        return ""
+
+def extract_text_from_pptx(file_path: str) -> str:
+    """Extract text from PowerPoint (.pptx) slides."""
+    try:
+        from pptx import Presentation
+        prs = Presentation(file_path)
+        full_text = []
+        for i, slide in enumerate(prs.slides):
+            slide_text = []
+            for shape in slide.shapes:
+                if hasattr(shape, "text") and shape.text.strip():
+                    slide_text.append(shape.text.strip())
+            if slide_text:
+                full_text.append(f"--- Slide {i + 1} ---\n" + "\n".join(slide_text))
+        return "\n\n".join(full_text)
+    except Exception as e:
+        print(f"Error parsing pptx {file_path}: {e}")
+        return ""
+
+def extract_text_from_txt(file_path: str) -> str:
+    """Extract text from plain text (.txt) files."""
+    try:
+        with open(file_path, "r", encoding="utf-8") as f:
+            return f.read()
+    except UnicodeDecodeError:
+        with open(file_path, "r", encoding="latin-1") as f:
+            return f.read()
+
+def extract_text_from_file(file_path: str) -> Tuple[str, bool]:
+    """
+    Auto-detects format from extension and extracts text.
+    Returns (text, used_ocr).
+    """
+    ext = os.path.splitext(file_path)[1].lower()
+    if ext == ".docx":
+        return extract_text_from_docx(file_path), False
+    elif ext == ".pptx":
+        return extract_text_from_pptx(file_path), False
+    elif ext in [".txt", ".md"]:
+        return extract_text_from_txt(file_path), False
+    elif ext == ".pdf":
+        return extract_text_with_ocr_fallback(file_path)
+    else:
+        try:
+            return extract_text_from_txt(file_path), False
+        except Exception:
+            return extract_text_with_ocr_fallback(file_path)
+
 def chunk_text(text: str, chunk_size: int = 500, overlap: int = 50) -> List[str]:
     """
     Split text into word-based chunks with overlapping windows
@@ -103,15 +169,15 @@ def chunk_text(text: str, chunk_size: int = 500, overlap: int = 50) -> List[str]
             chunks.append(chunk)
     return chunks
 
-def ingest_document(pdf_path: str, doc_id: str, filename: str = "document.pdf") -> Tuple[int, bool]:
+def ingest_document(file_path: str, doc_id: str, filename: str = "document") -> Tuple[int, bool]:
     """
-    Reads a PDF, chunks it, generates vector embeddings,
+    Reads a document (.pdf, .docx, .pptx, .txt), chunks it, generates vector embeddings,
     and stores them in persistent ChromaDB with document metadata.
     Returns (chunks_count, used_ocr).
     """
-    text, used_ocr = extract_text_with_ocr_fallback(pdf_path)
+    text, used_ocr = extract_text_from_file(file_path)
     if not text.strip():
-        raise ValueError("Could not extract any text from this PDF, even with OCR. The document may be empty or unreadable.")
+        raise ValueError(f"Could not extract readable text from '{filename}'. The file may be empty or unreadable.")
     
     chunks = chunk_text(text)
     if not chunks:
@@ -132,6 +198,37 @@ def ingest_document(pdf_path: str, doc_id: str, filename: str = "document.pdf") 
         ids=ids
     )
     return len(chunks), used_ocr
+
+def delete_document(doc_id: str) -> dict:
+    """
+    Deletes all chunks and metadata associated with doc_id from ChromaDB,
+    and removes corresponding document files from disk if present.
+    """
+    data = collection.get(where={"doc_id": doc_id})
+    chunk_ids = data.get("ids", [])
+    count = len(chunk_ids)
+    if count > 0:
+        collection.delete(ids=chunk_ids)
+    
+    # Remove files from documents directory matching doc_id
+    doc_dir = os.path.join(os.path.dirname(__file__), "documents")
+    deleted_files = []
+    if os.path.exists(doc_dir):
+        for fname in os.listdir(doc_dir):
+            if fname.startswith(f"{doc_id}_"):
+                fpath = os.path.join(doc_dir, fname)
+                try:
+                    os.remove(fpath)
+                    deleted_files.append(fname)
+                except Exception as e:
+                    print(f"Failed to remove file {fname}: {e}")
+
+    return {
+        "success": True,
+        "doc_id": doc_id,
+        "chunks_deleted": count,
+        "files_deleted": deleted_files
+    }
 
 def retrieve(query: str, top_k: int = 4, doc_id: Optional[str] = None, rerank: bool = True) -> List[str]:
     """
