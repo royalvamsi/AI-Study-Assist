@@ -2,6 +2,7 @@ import os
 import shutil
 import uuid
 import json
+import time
 from typing import Optional, List
 from fastapi import FastAPI, UploadFile, File, Form, HTTPException
 from fastapi.responses import StreamingResponse
@@ -13,6 +14,7 @@ from llm import ask_llm, get_groq_client, SYSTEM_PROMPT
 from agent import route_agent
 from cache import get_cached_answer, set_cached_answer, clear_cache, cache_stats
 from guardrails import check_input_guardrails
+from observability import record_query, get_metrics
 
 app = FastAPI(
     title="AI Study Assistant API",
@@ -215,7 +217,8 @@ async def ask_question(
     doc_id: Optional[str] = Form(None),
     history: Optional[str] = Form(None)
 ):
-    """Semantic retrieval and grounded LLM answer generation with conversation memory, confidence score, and document scoping."""
+    """Semantic retrieval and grounded LLM answer generation with conversation memory, confidence score, document scoping, and telemetry."""
+    t0 = time.perf_counter()
     q = question.strip()
     if not q:
         raise HTTPException(status_code=400, detail="Question cannot be empty.")
@@ -225,6 +228,8 @@ async def ask_question(
     # Input Guardrail Verification
     guard_result = check_input_guardrails(q)
     if not guard_result["safe"]:
+        latency_ms = (time.perf_counter() - t0) * 1000
+        record_query(endpoint="/ask", latency_ms=latency_ms, blocked=True, doc_id=target_doc_id)
         return {
             "question": q,
             "answer": guard_result["reason"],
@@ -251,6 +256,8 @@ async def ask_question(
     if not parsed_history:
         cached = get_cached_answer(q, doc_id=target_doc_id)
         if cached:
+            latency_ms = (time.perf_counter() - t0) * 1000
+            record_query(endpoint="/ask", latency_ms=latency_ms, cache_hit=True, doc_id=target_doc_id)
             return {**cached, "cached": True}
     
     try:
@@ -260,6 +267,8 @@ async def ask_question(
         confidence_score = retrieval_data["score"]
 
         if not chunks:
+            latency_ms = (time.perf_counter() - t0) * 1000
+            record_query(endpoint="/ask", latency_ms=latency_ms, doc_id=target_doc_id)
             return {
                 "answer": "No study documents found for this query within the selected scope. Please select 'All Documents' or upload relevant study notes.",
                 "sources": [],
@@ -282,13 +291,23 @@ async def ask_question(
         }
         if not parsed_history:
             set_cached_answer(q, result, doc_id=target_doc_id)
+        
+        latency_ms = (time.perf_counter() - t0) * 1000
+        record_query(endpoint="/ask", latency_ms=latency_ms, doc_id=target_doc_id)
         return {**result, "cached": False}
     except Exception as e:
+        latency_ms = (time.perf_counter() - t0) * 1000
+        record_query(endpoint="/ask", latency_ms=latency_ms, doc_id=target_doc_id, status_code=500)
         raise HTTPException(status_code=500, detail=f"An error occurred: {str(e)}")
 
 @app.get("/cache-stats")
 async def get_cache_stats():
     return cache_stats()
+
+@app.get("/observability")
+async def observability_endpoint():
+    """Returns real-time system observability, latency metrics, and query telemetry."""
+    return get_metrics()
 
 @app.post("/ask-stream")
 async def ask_stream(
@@ -297,6 +316,7 @@ async def ask_stream(
     history: Optional[str] = Form(None)
 ):
     """Streaming version of /ask with conversation memory and document scoping."""
+    t0 = time.perf_counter()
     q = question.strip()
     if not q:
         raise HTTPException(status_code=400, detail="Question cannot be empty.")
@@ -306,12 +326,14 @@ async def ask_stream(
     # Input Guardrail Verification
     guard_result = check_input_guardrails(q)
     if not guard_result["safe"]:
+        record_query(endpoint="/ask-stream", latency_ms=(time.perf_counter() - t0) * 1000, blocked=True, doc_id=target_doc_id)
         def blocked_gen():
             yield guard_result["reason"]
         return StreamingResponse(blocked_gen(), media_type="text/plain")
 
     chunks = retrieve(q, doc_id=target_doc_id)
     if not chunks:
+        record_query(endpoint="/ask-stream", latency_ms=(time.perf_counter() - t0) * 1000, doc_id=target_doc_id)
         def empty_gen():
             yield "No study documents found for this query within the selected scope. Please upload a document or select 'All Documents'."
         return StreamingResponse(empty_gen(), media_type="text/plain")
@@ -358,12 +380,15 @@ Study Materials Context:
                 messages=messages,
                 temperature=0.2,
                 stream=True,
+                timeout=30.0
             )
             for chunk in stream:
                 content = chunk.choices[0].delta.content
                 if content:
                     yield content
+            record_query(endpoint="/ask-stream", latency_ms=(time.perf_counter() - t0) * 1000, doc_id=target_doc_id)
         except Exception as e:
+            record_query(endpoint="/ask-stream", latency_ms=(time.perf_counter() - t0) * 1000, doc_id=target_doc_id, status_code=500)
             yield f"\n\n[Error: {str(e)}]"
     
     return StreamingResponse(generate(), media_type="text/plain")
@@ -378,24 +403,26 @@ async def agent_endpoint(
     timeframe: str = Form("1 week")
 ):
     """
-    Tool-calling Agent endpoint with optional document scoping.
+    Tool-calling Agent endpoint with optional document scoping and telemetry.
     Actions supported: 'quiz', 'flashcards', 'study_plan', 'explain', 'summarize'
     """
+    t0 = time.perf_counter()
     p = payload.strip()
     if not p:
         raise HTTPException(status_code=400, detail="Payload (topic or concept) cannot be empty.")
     
+    target_doc_id = resolve_target_doc_id(doc_id)
+
     # Input Guardrail Verification
     guard_result = check_input_guardrails(p)
     if not guard_result["safe"]:
+        record_query(endpoint="/agent", latency_ms=(time.perf_counter() - t0) * 1000, blocked=True, doc_id=target_doc_id)
         return {
             "error": guard_result["reason"],
             "blocked": True,
             "topic": p,
             "questions": []
         }
-    
-    target_doc_id = resolve_target_doc_id(doc_id)
 
     try:
         result = route_agent(
@@ -406,6 +433,8 @@ async def agent_endpoint(
             difficulty=difficulty,
             timeframe=timeframe
         )
+        record_query(endpoint=f"/agent/{action}", latency_ms=(time.perf_counter() - t0) * 1000, doc_id=target_doc_id)
         return result
     except Exception as e:
+        record_query(endpoint=f"/agent/{action}", latency_ms=(time.perf_counter() - t0) * 1000, doc_id=target_doc_id, status_code=500)
         raise HTTPException(status_code=500, detail=f"Agent error: {str(e)}")

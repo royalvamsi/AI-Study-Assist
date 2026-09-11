@@ -1,6 +1,7 @@
 import os
 from typing import List, Optional
 from dotenv import load_dotenv
+from guardrails import check_output_guardrails
 
 # Load env variables from root .env or backend .env
 load_dotenv(dotenv_path=os.path.join(os.path.dirname(__file__), "..", ".env"))
@@ -34,11 +35,12 @@ def ask_llm(
     question: str, 
     context_chunks: List[str], 
     history: Optional[List[dict]] = None,
-    model: str = "openai/gpt-oss-20b"
+    model: str = "openai/gpt-oss-20b",
+    timeout_sec: float = 25.0
 ) -> str:
     """
     Query the LLM using strict grounded generation against retrieved study context,
-    with optional multi-turn conversation memory.
+    with optional multi-turn conversation memory, request timeouts, and output guardrails.
     """
     if not context_chunks:
         return "I don't have enough information from your uploaded study documents to answer that."
@@ -79,10 +81,25 @@ Study Materials Context:
             messages=messages,
             temperature=0.2,
             max_tokens=800,
+            timeout=timeout_sec
         )
-        return response.choices[0].message.content.strip()
+        raw_answer = response.choices[0].message.content.strip()
+        
+        # Apply output guardrail verification
+        guard_check = check_output_guardrails(raw_answer)
+        return guard_check["filtered_answer"]
+
     except Exception as e:
-        error_msg = str(e)
-        if "GROQ_API_KEY is not set" in error_msg:
-            return "Error: GROQ_API_KEY is missing. Please add your Groq key to the .env file."
-        return f"Error communicating with LLM service: {error_msg}"
+        err_name = type(e).__name__
+        err_str = str(e).lower()
+        
+        if "timeout" in err_str or "timed out" in err_str or "APITimeoutError" in err_name:
+            return "The AI study assistant timed out waiting for the language model. Your documents are safely loaded — please retry your query."
+        elif "rate limit" in err_str or "ratelimit" in err_str:
+            return "Model query rate limit reached on the external provider. Please wait a moment and try again."
+        elif "connection" in err_str or "connect" in err_str:
+            return "Unable to connect to the LLM service. Please verify your internet connection and GROQ_API_KEY."
+        elif "GROQ_API_KEY is not set" in err_str:
+            return "Error: GROQ_API_KEY is missing. Please add your Groq key to your .env file."
+            
+        return f"Error communicating with study assistant service: {str(e)}"

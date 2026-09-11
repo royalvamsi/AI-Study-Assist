@@ -29,7 +29,8 @@ import {
   RotateCw,
   Layers,
   Clock,
-  MessageSquare
+  MessageSquare,
+  Activity
 } from "lucide-react";
 
 const API_BASE = "http://localhost:8000";
@@ -43,6 +44,11 @@ export default function App() {
   const [uploadStatus, setUploadStatus] = useState(null); // { success: bool, message: str, chunks: int }
   const [uploading, setUploading] = useState(false);
   const [dbStats, setDbStats] = useState({ total_chunks: 0 });
+
+  // Telemetry & Observability State
+  const [showTelemetryModal, setShowTelemetryModal] = useState(false);
+  const [telemetryData, setTelemetryData] = useState(null);
+  const [telemetryLoading, setTelemetryLoading] = useState(false);
 
   // Theme State
   const [theme, setTheme] = useState(() => localStorage.getItem("theme") || "dark");
@@ -146,6 +152,18 @@ export default function App() {
       setDocuments(docs);
     } catch (err) {
       console.warn("Could not fetch documents:", err.message);
+    }
+  };
+
+  const fetchTelemetry = async () => {
+    setTelemetryLoading(true);
+    try {
+      const res = await axios.get(`${API_BASE}/observability`);
+      setTelemetryData(res.data);
+    } catch (err) {
+      console.warn("Could not fetch telemetry:", err.message);
+    } finally {
+      setTelemetryLoading(false);
     }
   };
 
@@ -517,7 +535,16 @@ export default function App() {
           </div>
         </div>
 
-        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <button 
+            className="secondary-btn"
+            style={{ padding: "6px 11px", fontSize: "12px", display: "flex", alignItems: "center", gap: 6 }}
+            onClick={() => { setShowTelemetryModal(true); fetchTelemetry(); }}
+            title="System Observability & Latency Metrics"
+          >
+            <Activity size={14} color="#10b981" />
+            <span>Metrics</span>
+          </button>
           <button 
             className="theme-toggle-btn"
             onClick={() => setTheme((t) => (t === "dark" ? "light" : "dark"))}
@@ -1398,6 +1425,115 @@ export default function App() {
               </div>
             </div>
           )}
+        </div>
+      )}
+
+      {/* Telemetry & Observability Modal */}
+      {showTelemetryModal && (
+        <div className="modal-overlay" onClick={() => setShowTelemetryModal(false)}>
+          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <Activity size={18} color="#10b981" />
+                <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 700 }}>System Observability & Telemetry</h3>
+              </div>
+              <button 
+                type="button" 
+                className="doc-del-btn" 
+                onClick={() => setShowTelemetryModal(false)}
+                title="Close"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {telemetryLoading && !telemetryData ? (
+              <div style={{ textAlign: "center", padding: "30px 0" }}>
+                <span className="spinner"></span>
+                <p style={{ marginTop: 10, fontSize: "13px", color: "var(--text-secondary)" }}>Fetching system metrics...</p>
+              </div>
+            ) : telemetryData ? (
+              <div>
+                <div className="metrics-grid">
+                  <div className="metric-card">
+                    <div className="metric-label">Total Queries</div>
+                    <div className="metric-val">{telemetryData.total_queries}</div>
+                  </div>
+                  <div className="metric-card">
+                    <div className="metric-label">Cache Hit Rate</div>
+                    <div className="metric-val">{telemetryData.cache_hit_rate_pct}%</div>
+                  </div>
+                  <div className="metric-card">
+                    <div className="metric-label">Avg Latency</div>
+                    <div className="metric-val">{telemetryData.avg_latency_ms} ms</div>
+                  </div>
+                  <div className="metric-card">
+                    <div className="metric-label">P95 Latency</div>
+                    <div className="metric-val">{telemetryData.p95_latency_ms} ms</div>
+                  </div>
+                  <div className="metric-card">
+                    <div className="metric-label">Blocked Queries</div>
+                    <div className="metric-val" style={{ color: telemetryData.blocked_queries > 0 ? "#ef4444" : "var(--text-primary)" }}>
+                      {telemetryData.blocked_queries}
+                    </div>
+                  </div>
+                  <div className="metric-card">
+                    <div className="metric-label">Server Uptime</div>
+                    <div className="metric-val">
+                      {Math.floor(telemetryData.uptime_seconds / 60)}m {Math.floor(telemetryData.uptime_seconds % 60)}s
+                    </div>
+                  </div>
+                </div>
+
+                <div style={{ marginTop: 18 }}>
+                  <h4 style={{ fontSize: "12px", fontWeight: 700, textTransform: "uppercase", marginBottom: 8, color: "var(--text-secondary)", letterSpacing: "0.5px" }}>
+                    Recent Query Telemetry (Last {telemetryData.recent_events?.length || 0})
+                  </h4>
+                  {telemetryData.recent_events && telemetryData.recent_events.length > 0 ? (
+                    <div style={{ maxHeight: "170px", overflowY: "auto", border: "1px solid var(--border-color)", borderRadius: "var(--radius-sm)" }}>
+                      <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "12px" }}>
+                        <thead>
+                          <tr style={{ borderBottom: "1px solid var(--border-color)", background: "rgba(255, 255, 255, 0.04)" }}>
+                            <th style={{ padding: "6px 10px", textAlign: "left" }}>Endpoint</th>
+                            <th style={{ padding: "6px 10px", textAlign: "left" }}>Latency</th>
+                            <th style={{ padding: "6px 10px", textAlign: "left" }}>Status</th>
+                            <th style={{ padding: "6px 10px", textAlign: "left" }}>Scope</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {telemetryData.recent_events.slice().reverse().map((ev, i) => (
+                            <tr key={i} style={{ borderBottom: "1px solid var(--border-color)" }}>
+                              <td style={{ padding: "6px 10px", fontFamily: "monospace" }}>{ev.endpoint}</td>
+                              <td style={{ padding: "6px 10px" }}>{ev.latency_ms} ms</td>
+                              <td style={{ padding: "6px 10px" }}>
+                                {ev.blocked ? (
+                                  <span style={{ color: "#ef4444", fontWeight: 600 }}>Blocked</span>
+                                ) : ev.cache_hit ? (
+                                  <span style={{ color: "#10b981", fontWeight: 600 }}>Cache Hit</span>
+                                ) : (
+                                  <span style={{ color: "var(--text-secondary)" }}>Executed</span>
+                                )}
+                              </td>
+                              <td style={{ padding: "6px 10px", color: "var(--text-muted)" }}>{ev.scope}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  ) : (
+                    <p style={{ fontSize: "12px", color: "var(--text-muted)" }}>No queries recorded yet this session.</p>
+                  )}
+                </div>
+
+                <div style={{ marginTop: 18, display: "flex", justifyContent: "flex-end" }}>
+                  <button className="secondary-btn" onClick={fetchTelemetry}>
+                    <RefreshCw size={13} className={telemetryLoading ? "spinner" : ""} />
+                    <span>Refresh Metrics</span>
+                  </button>
+                </div>
+              </div>
+            ) : null}
+          </div>
         </div>
       )}
 
