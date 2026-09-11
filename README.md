@@ -140,7 +140,20 @@ This runs automated queries, evaluates keyword match rates, and outputs a detail
 
 > **AI Study Assistant – RAG & Agentic Document Intelligence**
 > - Architected an end-to-end full-stack RAG application for PDF study materials utilizing FastAPI, ChromaDB, and React (Vite).
-> - Implemented an ingestion pipeline featuring PDF text extraction, sliding-window chunking with token overlap, and dense vector embeddings with `sentence-transformers`.
+> - Implemented an ingestion pipeline featuring PDF text extraction, sliding-window chunking with token overlap, and dense vector embeddings with `fastembed` (ONNX).
 > - Designed anti-hallucination prompt guardrails restricting answers strictly to retrieved context, displaying citation source chunks in real time.
 > - Built an autonomous tool-calling router agent delivering structured JSON practice quizzes with immediate student scoring and educational explanations.
-> - Developed an automated evaluation suite testing semantic retrieval recall and grounded answer keyword fidelity.
+> - Engineered production-hardening features: cross-encoder reranking for improved retrieval relevance, in-memory response caching, streaming token-by-token responses, and a quantitative evaluation harness measuring retrieval hit rate, answer relevance, and latency.
+
+---
+
+## 🔮 Future Improvements
+
+- **User Authentication & Per-User History**: Separate ChromaDB collections per user with session management and login flow.
+- **Persistent Conversation Memory**: Store chat history across sessions for contextual follow-up questions.
+- **Multimodal Support**: Process images, diagrams, and tables from PDFs using vision models.
+- **Docker Deployment**: Containerized deployment with `docker-compose` for one-command setup.
+- **Observability Stack**: Structured logging, OpenTelemetry tracing, and Prometheus metrics.
+- **Advanced Chunking**: Semantic paragraph-aware splitting instead of fixed word windows.
+- **MCP Integration**: Model Context Protocol server for tool-calling interoperability.
+
