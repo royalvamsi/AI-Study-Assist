@@ -8,9 +8,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from rag import ingest_document, retrieve, get_stats, get_documents
-from llm import ask_llm, get_groq_client
+from llm import ask_llm, get_groq_client, SYSTEM_PROMPT
 from agent import route_agent
 from cache import get_cached_answer, set_cached_answer, clear_cache, cache_stats
+from guardrails import check_input_guardrails
 
 app = FastAPI(
     title="AI Study Assistant API",
@@ -141,6 +142,19 @@ async def ask_question(
     
     target_doc_id = resolve_target_doc_id(doc_id)
     
+    # Input Guardrail Verification
+    guard_result = check_input_guardrails(q)
+    if not guard_result["safe"]:
+        return {
+            "question": q,
+            "answer": guard_result["reason"],
+            "blocked": True,
+            "sources": [],
+            "chunks_found": 0,
+            "cached": False,
+            "doc_id": target_doc_id
+        }
+    
     # Check cache first
     cached = get_cached_answer(q, doc_id=target_doc_id)
     if cached:
@@ -186,6 +200,13 @@ async def ask_stream(
     
     target_doc_id = resolve_target_doc_id(doc_id)
 
+    # Input Guardrail Verification
+    guard_result = check_input_guardrails(q)
+    if not guard_result["safe"]:
+        def blocked_gen():
+            yield guard_result["reason"]
+        return StreamingResponse(blocked_gen(), media_type="text/plain")
+
     chunks = retrieve(q, doc_id=target_doc_id)
     if not chunks:
         def empty_gen():
@@ -209,7 +230,7 @@ Answer:"""
             stream = client.chat.completions.create(
                 model="openai/gpt-oss-20b",
                 messages=[
-                    {"role": "system", "content": "You are a precise, grounded educational study assistant."},
+                    {"role": "system", "content": SYSTEM_PROMPT},
                     {"role": "user", "content": prompt}
                 ],
                 temperature=0.2,
@@ -235,13 +256,24 @@ async def agent_endpoint(
     Tool-calling Agent endpoint with optional document scoping.
     Actions supported: 'quiz', 'explain', 'summarize'
     """
-    if not payload.strip():
+    p = payload.strip()
+    if not p:
         raise HTTPException(status_code=400, detail="Payload (topic or concept) cannot be empty.")
+    
+    # Input Guardrail Verification
+    guard_result = check_input_guardrails(p)
+    if not guard_result["safe"]:
+        return {
+            "error": guard_result["reason"],
+            "blocked": True,
+            "topic": p,
+            "questions": []
+        }
     
     target_doc_id = resolve_target_doc_id(doc_id)
 
     try:
-        result = route_agent(action=action, payload=payload, num_questions=num_questions, doc_id=target_doc_id)
+        result = route_agent(action=action, payload=p, num_questions=num_questions, doc_id=target_doc_id)
         return result
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Agent error: {str(e)}")
