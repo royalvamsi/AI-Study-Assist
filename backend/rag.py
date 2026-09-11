@@ -1,9 +1,20 @@
 import os
-from typing import List, Optional
+from typing import List, Optional, Tuple
 import chromadb
 from fastembed import TextEmbedding
 from fastembed.rerank.cross_encoder import TextCrossEncoder
 from pypdf import PdfReader
+import pytesseract
+from pdf2image import convert_from_path
+
+# Optional Tesseract / Poppler path overrides
+TESSERACT_PATH = os.getenv("TESSERACT_PATH", r"C:\Program Files\Tesseract-OCR\tesseract.exe")
+if os.path.exists(TESSERACT_PATH):
+    pytesseract.pytesseract.tesseract_cmd = TESSERACT_PATH
+
+POPPLER_PATH = os.getenv("POPPLER_PATH", r"C:\Program Files\poppler\bin")
+if not os.path.exists(POPPLER_PATH):
+    POPPLER_PATH = None  # Fallback to system PATH if directory does not exist
 
 CHROMA_PATH = os.path.join(os.path.dirname(__file__), "chroma_db")
 os.makedirs(CHROMA_PATH, exist_ok=True)
@@ -39,6 +50,43 @@ def extract_text_from_pdf(pdf_path: str) -> str:
             full_text.append(text)
     return "\n".join(full_text)
 
+def extract_text_with_ocr_fallback(pdf_path: str) -> Tuple[str, bool]:
+    """
+    Returns (text, used_ocr).
+    Tries normal text extraction first; falls back to OCR only if that yields
+    near-empty text (i.e., the PDF is scanned or image-based).
+    """
+    text = extract_text_from_pdf(pdf_path)
+
+    # Heuristic: if extracted text is sufficiently long, this is a native digital PDF
+    if len(text.strip()) > 100:
+        return text, False
+
+    print(f"Text extraction yielded minimal content ({len(text.strip())} chars) — falling back to OCR for {pdf_path}")
+    try:
+        kwargs = {}
+        if POPPLER_PATH:
+            kwargs["poppler_path"] = POPPLER_PATH
+        images = convert_from_path(pdf_path, **kwargs)
+    except Exception as e:
+        print(f"OCR fallback failed to convert PDF to images: {e}")
+        return text, False
+
+    ocr_text_parts = []
+    for i, image in enumerate(images):
+        try:
+            page_text = pytesseract.image_to_string(image)
+            if page_text.strip():
+                ocr_text_parts.append(page_text)
+        except Exception as ocr_err:
+            print(f"OCR processing failed on page {i + 1}: {ocr_err}")
+
+    ocr_text = "\n".join(ocr_text_parts).strip()
+    if ocr_text:
+        return ocr_text, True
+
+    return text, False
+
 def chunk_text(text: str, chunk_size: int = 500, overlap: int = 50) -> List[str]:
     """
     Split text into word-based chunks with overlapping windows
@@ -55,14 +103,15 @@ def chunk_text(text: str, chunk_size: int = 500, overlap: int = 50) -> List[str]
             chunks.append(chunk)
     return chunks
 
-def ingest_document(pdf_path: str, doc_id: str, filename: str = "document.pdf") -> int:
+def ingest_document(pdf_path: str, doc_id: str, filename: str = "document.pdf") -> Tuple[int, bool]:
     """
     Reads a PDF, chunks it, generates vector embeddings,
     and stores them in persistent ChromaDB with document metadata.
+    Returns (chunks_count, used_ocr).
     """
-    text = extract_text_from_pdf(pdf_path)
+    text, used_ocr = extract_text_with_ocr_fallback(pdf_path)
     if not text.strip():
-        raise ValueError("No extractable text found in PDF. It might be scanned or empty.")
+        raise ValueError("Could not extract any text from this PDF, even with OCR. The document may be empty or unreadable.")
     
     chunks = chunk_text(text)
     if not chunks:
@@ -71,7 +120,10 @@ def ingest_document(pdf_path: str, doc_id: str, filename: str = "document.pdf") 
     embedder = get_embedder()
     embeddings = [emb.tolist() for emb in embedder.embed(chunks)]
     ids = [f"{doc_id}_{i}" for i in range(len(chunks))]
-    metadatas = [{"doc_id": doc_id, "filename": filename, "chunk_index": i} for i in range(len(chunks))]
+    metadatas = [
+        {"doc_id": doc_id, "filename": filename, "chunk_index": i, "used_ocr": used_ocr}
+        for i in range(len(chunks))
+    ]
     
     collection.add(
         documents=chunks,
@@ -79,7 +131,7 @@ def ingest_document(pdf_path: str, doc_id: str, filename: str = "document.pdf") 
         metadatas=metadatas,
         ids=ids
     )
-    return len(chunks)
+    return len(chunks), used_ocr
 
 def retrieve(query: str, top_k: int = 4, doc_id: Optional[str] = None, rerank: bool = True) -> List[str]:
     """

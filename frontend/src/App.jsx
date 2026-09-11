@@ -89,7 +89,8 @@ export default function App() {
       setUploadStatus({
         success: true,
         message: res.data.message || `Processed ${res.data.chunks_ingested} chunks!`,
-        chunks: res.data.chunks_ingested
+        chunks: res.data.chunks_ingested,
+        used_ocr: res.data.used_ocr
       });
       await fetchStats();
       await fetchDocuments();
@@ -308,6 +309,20 @@ export default function App() {
               )}
               <span>{uploadStatus.message}</span>
             </div>
+            {uploadStatus.used_ocr && (
+              <span style={{
+                padding: "3px 8px",
+                borderRadius: "4px",
+                background: "rgba(245, 158, 11, 0.2)",
+                color: "#fbbf24",
+                border: "1px solid rgba(245, 158, 11, 0.3)",
+                fontSize: "11px",
+                fontWeight: 600,
+                whiteSpace: "nowrap"
+              }}>
+                OCR Active
+              </span>
+            )}
           </div>
         )}
       </div>

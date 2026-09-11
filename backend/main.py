@@ -107,15 +107,21 @@ async def upload_pdf(file: UploadFile = File(...)):
         with open(file_path, "wb") as buffer:
             shutil.copyfileobj(file.file, buffer)
         
-        num_chunks = ingest_document(file_path, doc_id=doc_id, filename=file.filename)
+        num_chunks, used_ocr = ingest_document(file_path, doc_id=doc_id, filename=file.filename)
         current_doc_id = doc_id
         clear_cache()  # Invalidate cache when new documents are ingested
+        
+        msg = f"Successfully indexed {num_chunks} chunks from '{file.filename}'"
+        if used_ocr:
+            msg += " (Indexed via OCR — scanned document detected)"
+
         return {
             "success": True,
             "filename": file.filename,
             "doc_id": doc_id,
             "chunks_ingested": num_chunks,
-            "message": f"Successfully indexed {num_chunks} chunks from '{file.filename}'"
+            "used_ocr": used_ocr,
+            "message": msg
         }
     except Exception as e:
         if os.path.exists(file_path):
