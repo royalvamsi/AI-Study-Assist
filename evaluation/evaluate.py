@@ -51,7 +51,7 @@ def keyword_score(answer: str, expected_keywords: list) -> float:
 
 def run_evaluation():
     print("=" * 60)
-    print("AI Study Assistant — Evaluation Harness")
+    print("AI Study Assistant - Evaluation Harness")
     print("=" * 60)
 
     results = []
@@ -73,7 +73,7 @@ def run_evaluation():
         matched = [kw for kw in case["expected_keywords"] if kw.lower() in answer.lower()]
 
         print(f"  Retrieval: {'HIT' if retrieval_hit else 'MISS'} ({len(chunks)} chunks)")
-        print(f"  Keywords:  {len(matched)}/{len(case['expected_keywords'])} → {score:.0%}")
+        print(f"  Keywords:  {len(matched)}/{len(case['expected_keywords'])} -> {score:.0%}")
         print(f"  Latency:   {latency}s")
         print(f"  Answer:    {answer[:120]}...")
 
