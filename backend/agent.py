@@ -37,10 +37,11 @@ Schema:
 Context:
 {context}"""
 
+    raw_text = ""
     try:
         client = get_groq_client()
         response = client.chat.completions.create(
-            model="llama-3.1-8b-instant",
+            model="openai/gpt-oss-20b",
             messages=[
                 {"role": "system", "content": "You are a JSON-only generating assistant for study quizzes."},
                 {"role": "user", "content": prompt}
@@ -49,7 +50,7 @@ Context:
             max_tokens=1500,
         )
         raw_text = response.choices[0].message.content.strip()
-        
+
         # Clean potential markdown backticks if any
         if raw_text.startswith("```json"):
             raw_text = raw_text[7:]
@@ -80,7 +81,7 @@ def explain_concept(concept: str) -> Dict[str, Any]:
     chunks = retrieve(concept, top_k=4)
     if not chunks:
         return {"explanation": "No study notes found matching this concept. Please upload a document first.", "sources": []}
-    
+
     explanation = ask_llm(
         f"Explain this concept in simple, beginner-friendly terms with an analogy if applicable: {concept}",
         chunks
@@ -92,7 +93,7 @@ def summarize_topic(topic: str) -> Dict[str, Any]:
     chunks = retrieve(topic, top_k=8)
     if not chunks:
         return {"summary": "No study notes found matching this topic. Please upload a document first.", "sources": []}
-    
+
     summary = ask_llm(
         f"Provide a clear, high-yield summary of key points and concepts for: {topic}. Use bullet points.",
         chunks

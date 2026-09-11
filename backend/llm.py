@@ -22,7 +22,7 @@ def get_groq_client():
         _groq_client = Groq(api_key=key)
     return _groq_client
 
-def ask_llm(question: str, context_chunks: List[str], model: str = "llama-3.1-8b-instant") -> str:
+def ask_llm(question: str, context_chunks: List[str], model: str = "openai/gpt-oss-20b") -> str:
     """
     Query the LLM using strict grounded generation against retrieved study context.
     """
