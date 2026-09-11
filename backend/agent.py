@@ -1,18 +1,19 @@
 import json
-from typing import Dict, Any, List
+from typing import Dict, Any, List, Optional
 from llm import get_groq_client, ask_llm
 from rag import retrieve
 
-def generate_quiz(topic: str, num_questions: int = 3) -> Dict[str, Any]:
+def generate_quiz(topic: str, num_questions: int = 3, doc_id: Optional[str] = None) -> Dict[str, Any]:
     """
     Generates structured multiple-choice quiz questions based on retrieved context.
     Returns valid JSON conforming to the quiz schema.
+    Optionally scopes context retrieval to a specific document.
     """
-    chunks = retrieve(topic, top_k=6)
+    chunks = retrieve(topic, top_k=6, doc_id=doc_id)
     if not chunks:
         return {
             "topic": topic,
-            "error": "No relevant study documents found to generate questions. Please upload a PDF first.",
+            "error": "No relevant study documents found to generate questions. Please upload a PDF or select 'All Documents'.",
             "questions": []
         }
 
@@ -41,7 +42,7 @@ Context:
     try:
         client = get_groq_client()
         response = client.chat.completions.create(
-            model="openai/gpt-oss-120b",
+            model="openai/gpt-oss-20b",
             messages=[
                 {"role": "system", "content": "You are a JSON-only generating assistant for study quizzes."},
                 {"role": "user", "content": prompt}
@@ -76,11 +77,11 @@ Context:
             "questions": []
         }
 
-def explain_concept(concept: str) -> Dict[str, Any]:
+def explain_concept(concept: str, doc_id: Optional[str] = None) -> Dict[str, Any]:
     """Provides a beginner-friendly explanation grounded in study notes."""
-    chunks = retrieve(concept, top_k=4)
+    chunks = retrieve(concept, top_k=4, doc_id=doc_id)
     if not chunks:
-        return {"explanation": "No study notes found matching this concept. Please upload a document first.", "sources": []}
+        return {"explanation": "No study notes found matching this concept in the selected document scope. Please upload a document or select 'All Documents'.", "sources": []}
 
     explanation = ask_llm(
         f"Explain this concept in simple, beginner-friendly terms with an analogy if applicable: {concept}",
@@ -88,30 +89,30 @@ def explain_concept(concept: str) -> Dict[str, Any]:
     )
     return {"explanation": explanation, "sources": chunks[:2]}
 
-def summarize_topic(topic: str) -> Dict[str, Any]:
+def summarize_topic(topic: str, doc_id: Optional[str] = None) -> Dict[str, Any]:
     """Generates structured bullet-point key takeaways."""
-    chunks = retrieve(topic, top_k=8)
+    chunks = retrieve(topic, top_k=8, doc_id=doc_id)
     if not chunks:
-        return {"summary": "No study notes found matching this topic. Please upload a document first.", "sources": []}
+        return {"summary": "No study notes found matching this topic in the selected document scope. Please upload a document or select 'All Documents'.", "sources": []}
 
     summary = ask_llm(
-        f"Provide a clear, high-yield summary of key points and concepts for: {topic}. Use bullet points.",
+        f"Provide a clear, high-yield summary of key points and concepts for: {topic}. Use bullet points, bold key terms, and markdown tables where comparing items or listing categories.",
         chunks
     )
     return {"summary": summary, "sources": chunks[:2]}
 
-def route_agent(action: str, payload: str, num_questions: int = 3) -> Dict[str, Any]:
+def route_agent(action: str, payload: str, num_questions: int = 3, doc_id: Optional[str] = None) -> Dict[str, Any]:
     """
-    Tool-calling router agent.
+    Tool-calling router agent with optional document scoping.
     Routes to specific specialized study actions.
     """
     action_clean = action.lower().strip()
     if action_clean == "quiz":
-        return generate_quiz(payload, num_questions=num_questions)
+        return generate_quiz(payload, num_questions=num_questions, doc_id=doc_id)
     elif action_clean == "explain":
-        return explain_concept(payload)
+        return explain_concept(payload, doc_id=doc_id)
     elif action_clean == "summarize":
-        return summarize_topic(payload)
+        return summarize_topic(payload, doc_id=doc_id)
     else:
         return {
             "error": f"Unknown action '{action}'. Valid actions are 'quiz', 'explain', 'summarize'."

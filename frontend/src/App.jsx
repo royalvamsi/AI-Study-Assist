@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from "react";
 import axios from "axios";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { 
   BookOpen, 
   UploadCloud, 
@@ -12,7 +14,9 @@ import {
   RefreshCw,
   Search,
   Check,
-  X
+  X,
+  Filter,
+  Globe
 } from "lucide-react";
 
 const API_BASE = "http://localhost:8000";
@@ -23,6 +27,10 @@ export default function App() {
   const [uploadStatus, setUploadStatus] = useState(null); // { success: bool, message: str, chunks: int }
   const [uploading, setUploading] = useState(false);
   const [dbStats, setDbStats] = useState({ total_chunks: 0 });
+
+  // Document Scoping State
+  const [documents, setDocuments] = useState([]);
+  const [selectedDocId, setSelectedDocId] = useState("all");
 
   // Q&A State
   const [question, setQuestion] = useState("");
@@ -45,6 +53,7 @@ export default function App() {
 
   useEffect(() => {
     fetchStats();
+    fetchDocuments();
   }, []);
 
   const fetchStats = async () => {
@@ -53,6 +62,16 @@ export default function App() {
       setDbStats(res.data);
     } catch (err) {
       console.warn("Backend not yet connected:", err.message);
+    }
+  };
+
+  const fetchDocuments = async () => {
+    try {
+      const res = await axios.get(`${API_BASE}/documents`);
+      const docs = res.data.documents || [];
+      setDocuments(docs);
+    } catch (err) {
+      console.warn("Could not fetch documents:", err.message);
     }
   };
 
@@ -72,7 +91,11 @@ export default function App() {
         message: res.data.message || `Processed ${res.data.chunks_ingested} chunks!`,
         chunks: res.data.chunks_ingested
       });
-      fetchStats();
+      await fetchStats();
+      await fetchDocuments();
+      if (res.data.doc_id) {
+        setSelectedDocId(res.data.doc_id);
+      }
     } catch (err) {
       setUploadStatus({
         success: false,
@@ -87,12 +110,14 @@ export default function App() {
     e?.preventDefault();
     if (!question.trim()) return;
     setQaLoading(true);
-    setQaResult({ answer: "", sources: [] });
+    const currentScope = selectedDocId;
+    setQaResult({ answer: "", sources: [], scopeDoc: currentScope });
 
     try {
-      // Stream the answer token by token
+      // Stream the answer token by token with scoped doc_id
       const formData = new FormData();
       formData.append("question", question);
+      formData.append("doc_id", currentScope);
       const response = await fetch(`${API_BASE}/ask-stream`, {
         method: "POST",
         body: formData,
@@ -111,18 +136,20 @@ export default function App() {
         if (done) break;
         const text = decoder.decode(value, { stream: true });
         fullAnswer += text;
-        setQaResult((prev) => ({ ...prev, answer: fullAnswer }));
+        setQaResult((prev) => ({ ...prev, answer: fullAnswer, scopeDoc: currentScope }));
       }
 
-      // Fetch sources via the sync endpoint (from cache, should be fast)
+      // Fetch sources via the sync endpoint with doc_id (from cache, should be fast)
       try {
         const srcForm = new FormData();
         srcForm.append("question", question);
+        srcForm.append("doc_id", currentScope);
         const srcRes = await axios.post(`${API_BASE}/ask`, srcForm);
         setQaResult((prev) => ({
           ...prev,
           sources: srcRes.data.sources || [],
           cached: srcRes.data.cached,
+          scopeDoc: currentScope,
         }));
       } catch {
         // Sources are optional — streaming answer already displayed
@@ -131,6 +158,7 @@ export default function App() {
       setQaResult({
         answer: "Failed to connect to assistant: " + err.message,
         sources: [],
+        scopeDoc: currentScope,
       });
     } finally {
       setQaLoading(false);
@@ -149,6 +177,7 @@ export default function App() {
       formData.append("action", "quiz");
       formData.append("payload", quizTopic);
       formData.append("num_questions", numQuestions);
+      formData.append("doc_id", selectedDocId);
 
       const res = await axios.post(`${API_BASE}/agent`, formData);
       setQuizData(res.data);
@@ -185,6 +214,7 @@ export default function App() {
       const formData = new FormData();
       formData.append("action", toolAction);
       formData.append("payload", toolTopic);
+      formData.append("doc_id", selectedDocId);
 
       const res = await axios.post(`${API_BASE}/agent`, formData);
       setToolResult(res.data);
@@ -282,6 +312,47 @@ export default function App() {
         )}
       </div>
 
+      {/* Document Scope Selector Bar */}
+      <div className="scope-bar">
+        <div className="scope-bar-left">
+          <div className="scope-label">
+            <Filter size={15} color="#818cf8" />
+            <span>Retrieval Scope:</span>
+          </div>
+          <select
+            className="scope-select"
+            value={selectedDocId}
+            onChange={(e) => setSelectedDocId(e.target.value)}
+          >
+            <option value="all">
+              🌐 All Uploaded Documents ({dbStats.total_chunks} total chunks)
+            </option>
+            {documents.map((doc) => (
+              <option key={doc.doc_id} value={doc.doc_id}>
+                📄 {doc.filename} ({doc.chunks} chunks)
+              </option>
+            ))}
+          </select>
+          <button 
+            className="secondary-btn" 
+            style={{ padding: "7px 11px", fontSize: "12px" }}
+            onClick={() => { fetchStats(); fetchDocuments(); }}
+            title="Refresh document list"
+          >
+            <RefreshCw size={13} />
+          </button>
+        </div>
+
+        <div className="scope-badge">
+          <span className="scope-badge-dot"></span>
+          <span>
+            {selectedDocId === "all"
+              ? `Searching Across All Documents (${documents.length})`
+              : `Scoped to: ${documents.find((d) => d.doc_id === selectedDocId)?.filename || selectedDocId}`}
+          </span>
+        </div>
+      </div>
+
       {/* Tabs */}
       <div className="tabs-nav">
         <button 
@@ -317,6 +388,14 @@ export default function App() {
               <HelpCircle size={18} color="#3b82f6" />
               <span>Ask Your Study Materials</span>
             </div>
+            <span className="scope-response-tag">
+              <Filter size={11} />
+              <span>
+                {selectedDocId === "all"
+                  ? "All Documents"
+                  : (documents.find((d) => d.doc_id === selectedDocId)?.filename || selectedDocId)}
+              </span>
+            </span>
           </div>
 
           <form onSubmit={handleAsk} style={{ display: "flex", gap: 10 }}>
@@ -339,10 +418,24 @@ export default function App() {
 
           {qaResult && (
             <div className="answer-box">
-              <div style={{ fontWeight: 600, color: "var(--accent-blue)", marginBottom: 8, fontSize: "13px" }}>
-                AI TUTOR RESPONSE
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+                <div style={{ fontWeight: 600, color: "var(--accent-blue)", fontSize: "13px" }}>
+                  AI TUTOR RESPONSE
+                </div>
+                <span className="scope-response-tag">
+                  <Filter size={11} />
+                  <span>
+                    {qaResult.scopeDoc === "all"
+                      ? "All Documents"
+                      : (documents.find((d) => d.doc_id === qaResult.scopeDoc)?.filename || qaResult.scopeDoc)}
+                  </span>
+                </span>
               </div>
-              <p style={{ whiteSpace: "pre-line" }}>{qaResult.answer}</p>
+              <div className="markdown-content">
+                <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                  {qaResult.answer}
+                </ReactMarkdown>
+              </div>
 
               {qaResult.sources && qaResult.sources.length > 0 && (
                 <div className="sources-container">
@@ -370,6 +463,14 @@ export default function App() {
               <Award size={18} color="#a855f7" />
               <span>Generate Practice Quiz (Structured JSON Agent)</span>
             </div>
+            <span className="scope-response-tag">
+              <Filter size={11} />
+              <span>
+                {selectedDocId === "all"
+                  ? "All Documents"
+                  : (documents.find((d) => d.doc_id === selectedDocId)?.filename || selectedDocId)}
+              </span>
+            </span>
           </div>
 
           <div style={{ display: "flex", gap: 10, marginBottom: 16 }}>
@@ -498,6 +599,14 @@ export default function App() {
               <Sparkles size={18} color="#ec4899" />
               <span>Agent Study Actions</span>
             </div>
+            <span className="scope-response-tag">
+              <Filter size={11} />
+              <span>
+                {selectedDocId === "all"
+                  ? "All Documents"
+                  : (documents.find((d) => d.doc_id === selectedDocId)?.filename || selectedDocId)}
+              </span>
+            </span>
           </div>
 
           <div style={{ display: "flex", gap: 10, marginBottom: 16 }}>
@@ -534,9 +643,11 @@ export default function App() {
               <div style={{ fontWeight: 600, color: "var(--accent-purple)", marginBottom: 8, fontSize: "13px" }}>
                 {toolAction.toUpperCase()} RESULT
               </div>
-              <p style={{ whiteSpace: "pre-line" }}>
-                {toolResult.explanation || toolResult.summary || toolResult.error}
-              </p>
+              <div className="markdown-content">
+                <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                  {toolResult.explanation || toolResult.summary || toolResult.error}
+                </ReactMarkdown>
+              </div>
             </div>
           )}
         </div>

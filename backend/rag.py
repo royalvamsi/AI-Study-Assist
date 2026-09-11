@@ -1,5 +1,5 @@
 import os
-from typing import List
+from typing import List, Optional
 import chromadb
 from fastembed import TextEmbedding
 from fastembed.rerank.cross_encoder import TextCrossEncoder
@@ -55,10 +55,10 @@ def chunk_text(text: str, chunk_size: int = 500, overlap: int = 50) -> List[str]
             chunks.append(chunk)
     return chunks
 
-def ingest_document(pdf_path: str, doc_id: str) -> int:
+def ingest_document(pdf_path: str, doc_id: str, filename: str = "document.pdf") -> int:
     """
     Reads a PDF, chunks it, generates vector embeddings,
-    and stores them in persistent ChromaDB.
+    and stores them in persistent ChromaDB with document metadata.
     """
     text = extract_text_from_pdf(pdf_path)
     if not text.strip():
@@ -71,7 +71,7 @@ def ingest_document(pdf_path: str, doc_id: str) -> int:
     embedder = get_embedder()
     embeddings = [emb.tolist() for emb in embedder.embed(chunks)]
     ids = [f"{doc_id}_{i}" for i in range(len(chunks))]
-    metadatas = [{"doc_id": doc_id, "chunk_index": i} for i in range(len(chunks))]
+    metadatas = [{"doc_id": doc_id, "filename": filename, "chunk_index": i} for i in range(len(chunks))]
     
     collection.add(
         documents=chunks,
@@ -81,26 +81,42 @@ def ingest_document(pdf_path: str, doc_id: str) -> int:
     )
     return len(chunks)
 
-def retrieve(query: str, top_k: int = 4, rerank: bool = True) -> List[str]:
+def retrieve(query: str, top_k: int = 4, doc_id: Optional[str] = None, rerank: bool = True) -> List[str]:
     """
     Retrieves the most semantically relevant text chunks for a student query.
+    Optionally scopes retrieval to a specific document (doc_id).
     Optionally reranks with a cross-encoder for higher precision.
     """
     count = collection.count()
     if count == 0:
         return []
     
+    where_filter = {"doc_id": doc_id} if (doc_id and doc_id != "all") else None
+
     # Over-fetch when reranking, then trim to top_k after scoring
     fetch_k = min(top_k * 3, count) if rerank else min(top_k, count)
+    
+    # If filtered to a specific document, safely clamp fetch_k to the document's chunk count
+    if where_filter:
+        matching = collection.get(where=where_filter, include=[])
+        matching_count = len(matching.get("ids", []))
+        if matching_count == 0:
+            return []
+        fetch_k = min(fetch_k, matching_count)
+
     embedder = get_embedder()
     query_embedding = [emb.tolist() for emb in embedder.embed([query])][0]
     
-    results = collection.query(
-        query_embeddings=[query_embedding],
-        n_results=fetch_k
-    )
+    query_kwargs = {
+        "query_embeddings": [query_embedding],
+        "n_results": fetch_k
+    }
+    if where_filter:
+        query_kwargs["where"] = where_filter
+
+    results = collection.query(**query_kwargs)
     
-    if not (results and "documents" in results and results["documents"]):
+    if not (results and "documents" in results and results["documents"] and results["documents"][0]):
         return []
     
     chunks = results["documents"][0]
@@ -118,6 +134,22 @@ def retrieve(query: str, top_k: int = 4, rerank: bool = True) -> List[str]:
         chunks = chunks[:top_k]
     
     return chunks
+
+def get_documents() -> List[dict]:
+    """Return distinct uploaded documents with their IDs, filenames, and chunk counts."""
+    data = collection.get(include=["metadatas"])
+    docs = {}
+    for m in data.get("metadatas", []):
+        if m and "doc_id" in m:
+            did = m["doc_id"]
+            if did not in docs:
+                docs[did] = {
+                    "doc_id": did,
+                    "filename": m.get("filename", f"Document ({did[:6]})"),
+                    "chunks": 0
+                }
+            docs[did]["chunks"] += 1
+    return list(docs.values())
 
 def get_stats() -> dict:
     """Return vector store stats."""
