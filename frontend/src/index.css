@@ -1057,4 +1057,200 @@ mark.match-highlight {
   transition: width 0.3s ease;
 }
 
+/* Confidence Indicator Pills */
+.confidence-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+}
+
+.confidence-high {
+  background: rgba(16, 185, 129, 0.15);
+  color: #34d399;
+  border: 1px solid rgba(16, 185, 129, 0.3);
+}
+
+.confidence-medium {
+  background: rgba(245, 158, 11, 0.15);
+  color: #fbbf24;
+  border: 1px solid rgba(245, 158, 11, 0.3);
+}
+
+.confidence-low {
+  background: rgba(239, 68, 68, 0.15);
+  color: #f87171;
+  border: 1px solid rgba(239, 68, 68, 0.3);
+}
+
+/* Conversation Thread View */
+.conversation-thread {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-color);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.chat-turn {
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.chat-turn-user {
+  background: rgba(99, 102, 241, 0.1);
+  border-left: 3px solid #6366f1;
+  color: var(--text-primary);
+}
+
+.chat-turn-assistant {
+  background: rgba(255, 255, 255, 0.02);
+  border-left: 3px solid #10b981;
+  color: var(--text-secondary);
+}
+
+[data-theme="light"] .chat-turn-user {
+  background: rgba(99, 102, 241, 0.08);
+}
+
+[data-theme="light"] .chat-turn-assistant {
+  background: rgba(241, 245, 249, 0.8);
+}
+
+/* Flashcards UI */
+.flashcards-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  margin-top: 20px;
+}
+
+.flashcard-box {
+  width: 100%;
+  max-width: 580px;
+  min-height: 240px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: 28px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3);
+  position: relative;
+  user-select: none;
+}
+
+.flashcard-box:hover {
+  border-color: var(--accent-purple);
+  transform: translateY(-2px);
+}
+
+[data-theme="light"] .flashcard-box {
+  background: #ffffff;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.08);
+}
+
+.flashcard-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.flashcard-tag {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--accent-purple);
+  background: rgba(168, 85, 247, 0.12);
+  padding: 2px 8px;
+  border-radius: 12px;
+}
+
+.flashcard-hint {
+  font-size: 11px;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.flashcard-content {
+  font-size: 17px;
+  line-height: 1.6;
+  text-align: center;
+  margin: auto 0;
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+.flashcard-back-style {
+  background: rgba(99, 102, 241, 0.05);
+  border-color: rgba(99, 102, 241, 0.4);
+}
+
+[data-theme="light"] .flashcard-back-style {
+  background: rgba(245, 243, 255, 0.8);
+}
+
+.flashcard-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  max-width: 580px;
+}
+
+/* Difficulty Selector Pill Group */
+.difficulty-selector {
+  display: flex;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  padding: 2px;
+  gap: 2px;
+}
+
+[data-theme="light"] .difficulty-selector {
+  background: rgba(0, 0, 0, 0.04);
+}
+
+.diff-btn {
+  background: transparent;
+  border: none;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 12px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.diff-btn.active-easy {
+  background: rgba(16, 185, 129, 0.2);
+  color: #10b981;
+}
+
+.diff-btn.active-medium {
+  background: rgba(245, 158, 11, 0.2);
+  color: #f59e0b;
+}
+
+.diff-btn.active-hard {
+  background: rgba(239, 68, 68, 0.2);
+  color: #ef4444;
+}
+
 

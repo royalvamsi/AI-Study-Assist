@@ -24,13 +24,18 @@ import {
   Trash2,
   ChevronDown,
   ChevronUp,
-  Files
+  Files,
+  Download,
+  RotateCw,
+  Layers,
+  Clock,
+  MessageSquare
 } from "lucide-react";
 
 const API_BASE = "http://localhost:8000";
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState("qa"); // 'qa', 'quiz', 'tools'
+  const [activeTab, setActiveTab] = useState("qa"); // 'qa', 'quiz', 'flashcards', 'tools'
   const [files, setFiles] = useState([]);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [showDocManager, setShowDocManager] = useState(true);
@@ -56,18 +61,29 @@ export default function App() {
   const [question, setQuestion] = useState("");
   const [qaLoading, setQaLoading] = useState(false);
   const [qaResult, setQaResult] = useState(null);
+  const [chatHistory, setChatHistory] = useState([]);
+  const [showHistory, setShowHistory] = useState(false);
 
   // Quiz State
   const [quizTopic, setQuizTopic] = useState("");
   const [numQuestions, setNumQuestions] = useState(3);
+  const [quizDifficulty, setQuizDifficulty] = useState("medium");
   const [quizLoading, setQuizLoading] = useState(false);
   const [quizData, setQuizData] = useState(null);
   const [selectedAnswers, setSelectedAnswers] = useState({});
   const [quizSubmitted, setQuizSubmitted] = useState(false);
 
-  // Tools State (Explain / Summarize)
+  // Flashcards State
+  const [flashcardsTopic, setFlashcardsTopic] = useState("");
+  const [flashcardsData, setFlashcardsData] = useState(null);
+  const [flashcardsLoading, setFlashcardsLoading] = useState(false);
+  const [currentCardIdx, setCurrentCardIdx] = useState(0);
+  const [isCardFlipped, setIsCardFlipped] = useState(false);
+
+  // Tools State (Explain / Summarize / Study Plan)
   const [toolAction, setToolAction] = useState("explain");
   const [toolTopic, setToolTopic] = useState("");
+  const [studyTimeframe, setStudyTimeframe] = useState("1 week");
   const [toolLoading, setToolLoading] = useState(false);
   const [toolResult, setToolResult] = useState(null);
 
@@ -232,9 +248,10 @@ export default function App() {
   const handleAsk = async (e) => {
     e?.preventDefault();
     if (!question.trim()) return;
+    const currentQ = question.trim();
     setQaLoading(true);
     const currentScope = selectedDocId;
-    setQaResult({ answer: "", sources: [], scopeDoc: currentScope });
+    setQaResult({ answer: "", sources: [], scopeDoc: currentScope, confidence: "high", confidence_score: 0.85 });
 
     // Smooth scroll down to answer area
     setTimeout(() => {
@@ -242,10 +259,14 @@ export default function App() {
     }, 100);
 
     try {
-      // Stream the answer token by token with scoped doc_id
+      // Stream the answer token by token with scoped doc_id and conversation history
       const formData = new FormData();
-      formData.append("question", question);
+      formData.append("question", currentQ);
       formData.append("doc_id", currentScope);
+      if (chatHistory.length > 0) {
+        formData.append("history", JSON.stringify(chatHistory.slice(-6)));
+      }
+
       const response = await fetch(`${API_BASE}/ask-stream`, {
         method: "POST",
         body: formData,
@@ -267,27 +288,46 @@ export default function App() {
         setQaResult((prev) => ({ ...prev, answer: fullAnswer, scopeDoc: currentScope }));
       }
 
-      // Fetch sources via the sync endpoint with doc_id (from cache, should be fast)
+      // Fetch sources and confidence metrics via sync endpoint
+      let confidence = "high";
+      let confidenceScore = 0.85;
       try {
         const srcForm = new FormData();
-        srcForm.append("question", question);
+        srcForm.append("question", currentQ);
         srcForm.append("doc_id", currentScope);
+        if (chatHistory.length > 0) {
+          srcForm.append("history", JSON.stringify(chatHistory.slice(-6)));
+        }
         const srcRes = await axios.post(`${API_BASE}/ask`, srcForm);
+        confidence = srcRes.data.confidence || "high";
+        confidenceScore = srcRes.data.confidence_score !== undefined ? srcRes.data.confidence_score : 0.85;
+
         setQaResult((prev) => ({
           ...prev,
           sources: srcRes.data.sources || [],
           cached: srcRes.data.cached,
           scopeDoc: currentScope,
+          confidence,
+          confidence_score: confidenceScore
         }));
       } catch {
-        // Sources are optional — streaming answer already displayed
+        // Fallback gracefully
       }
+
+      // Save to conversation history
+      setChatHistory((prev) => [
+        ...prev,
+        { role: "user", content: currentQ },
+        { role: "assistant", content: fullAnswer, confidence, confidence_score: confidenceScore }
+      ]);
     } catch (err) {
       const errText = "Failed to connect to assistant: " + err.message;
       setQaResult({
         answer: errText,
         sources: [],
         scopeDoc: currentScope,
+        confidence: "low",
+        confidence_score: 0.0
       });
       showToast(errText, "error");
     } finally {
@@ -308,13 +348,14 @@ export default function App() {
       formData.append("payload", quizTopic);
       formData.append("num_questions", numQuestions);
       formData.append("doc_id", selectedDocId);
+      formData.append("difficulty", quizDifficulty);
 
       const res = await axios.post(`${API_BASE}/agent`, formData);
       setQuizData(res.data);
       if (res.data?.error) {
         showToast(res.data.error, "error");
       } else {
-        showToast(`Quiz generated with ${res.data?.questions?.length || numQuestions} questions!`, "success");
+        showToast(`Quiz generated (${quizDifficulty.toUpperCase()}) with ${res.data?.questions?.length || numQuestions} questions!`, "success");
       }
     } catch (err) {
       const errText = "Failed to generate quiz: " + (err.response?.data?.detail || err.message);
@@ -325,6 +366,37 @@ export default function App() {
       showToast(errText, "error");
     } finally {
       setQuizLoading(false);
+    }
+  };
+
+  const handleGenerateFlashcards = async () => {
+    if (!flashcardsTopic.trim()) return;
+    setFlashcardsLoading(true);
+    setFlashcardsData(null);
+    setCurrentCardIdx(0);
+    setIsCardFlipped(false);
+
+    try {
+      const formData = new FormData();
+      formData.append("action", "flashcards");
+      formData.append("payload", flashcardsTopic);
+      formData.append("num_questions", 5);
+      formData.append("doc_id", selectedDocId);
+
+      const res = await axios.post(`${API_BASE}/agent`, formData);
+      setFlashcardsData(res.data);
+      if (res.data?.error) {
+        showToast(res.data.error, "error");
+      } else {
+        const count = res.data?.flashcards?.length || 5;
+        showToast(`Created ${count} interactive flashcards for "${flashcardsTopic}"!`, "success");
+      }
+    } catch (err) {
+      const errText = "Failed to create flashcards: " + (err.response?.data?.detail || err.message);
+      setFlashcardsData({ error: errText, flashcards: [] });
+      showToast(errText, "error");
+    } finally {
+      setFlashcardsLoading(false);
     }
   };
 
@@ -352,13 +424,15 @@ export default function App() {
       formData.append("action", toolAction);
       formData.append("payload", toolTopic);
       formData.append("doc_id", selectedDocId);
+      formData.append("timeframe", studyTimeframe);
 
       const res = await axios.post(`${API_BASE}/agent`, formData);
       setToolResult(res.data);
       if (res.data?.error) {
         showToast(res.data.error, "error");
       } else {
-        showToast(`${toolAction === "explain" ? "Explanation" : "Summary"} generated!`, "success");
+        const actionName = toolAction === "explain" ? "Explanation" : toolAction === "study_plan" ? "Study Plan" : "Summary";
+        showToast(`${actionName} generated successfully!`, "success");
       }
     } catch (err) {
       const errText = "Tool error: " + (err.response?.data?.detail || err.message);
@@ -369,6 +443,64 @@ export default function App() {
     } finally {
       setToolLoading(false);
     }
+  };
+
+  const exportQuizCSV = () => {
+    if (!quizData?.questions || quizData.questions.length === 0) return;
+    const header = "ID,Question,Option A,Option B,Option C,Option D,Correct Answer,Explanation\n";
+    const rows = quizData.questions.map((q, idx) => {
+      const opts = q.options || [];
+      const escape = (t = "") => `"${String(t).replace(/"/g, '""')}"`;
+      return [
+        q.id || idx + 1,
+        escape(q.question),
+        escape(opts[0] || ""),
+        escape(opts[1] || ""),
+        escape(opts[2] || ""),
+        escape(opts[3] || ""),
+        escape(q.answer),
+        escape(q.explanation || "")
+      ].join(",");
+    }).join("\n");
+
+    const blob = new Blob([header + rows], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `quiz_${quizTopic.replace(/[^a-z0-9]/gi, "_") || "deck"}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+    showToast("Quiz exported as CSV!", "info");
+  };
+
+  const exportFlashcardsCSV = () => {
+    if (!flashcardsData?.flashcards || flashcardsData.flashcards.length === 0) return;
+    const header = "Front,Back,Concept\n";
+    const rows = flashcardsData.flashcards.map((c) => {
+      const escape = (t = "") => `"${String(t).replace(/"/g, '""')}"`;
+      return [escape(c.front), escape(c.back), escape(c.concept || "")].join(",");
+    }).join("\n");
+
+    const blob = new Blob([header + rows], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `flashcards_${flashcardsTopic.replace(/[^a-z0-9]/gi, "_") || "deck"}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+    showToast("Flashcards exported as CSV!", "info");
+  };
+
+  const exportMarkdown = (filename, content) => {
+    if (!content) return;
+    const blob = new Blob([content], { type: "text/markdown;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${filename}.md`;
+    link.click();
+    URL.revokeObjectURL(url);
+    showToast("Notes exported as Markdown!", "info");
   };
 
   return (
@@ -668,7 +800,15 @@ export default function App() {
           onClick={() => setActiveTab("quiz")}
         >
           <Award size={16} />
-          <span>Quiz Generator (Agent)</span>
+          <span>Practice Quiz</span>
+        </button>
+
+        <button 
+          className={`tab-btn ${activeTab === "flashcards" ? "active" : ""}`}
+          onClick={() => setActiveTab("flashcards")}
+        >
+          <Layers size={16} />
+          <span>Flashcard Decks</span>
         </button>
 
         <button 
@@ -676,7 +816,7 @@ export default function App() {
           onClick={() => setActiveTab("tools")}
         >
           <Sparkles size={16} />
-          <span>Study Tools (Explain / Summarize)</span>
+          <span>Study Tools & Roadmap</span>
         </button>
       </div>
 
@@ -710,7 +850,7 @@ export default function App() {
                   handleAsk(e);
                 }
               }}
-              placeholder="e.g. What is the main function of the mitochondria in cells? (Press Enter to ask)"
+              placeholder="e.g. What are the key elements of intellectual property? (Press Enter to ask)"
             />
             <button 
               type="submit" 
@@ -741,7 +881,7 @@ export default function App() {
               </div>
               <div className="empty-state-title">No Study Documents Ingested Yet</div>
               <div className="empty-state-subtitle">
-                Upload your lecture slides, syllabus, or PDF notes above. Your questions will be grounded strictly in your materials.
+                Upload your lecture slides, syllabus, or notes above (.pdf, .docx, .pptx, .txt). Your questions will be grounded strictly in your materials.
               </div>
             </div>
           )}
@@ -749,8 +889,19 @@ export default function App() {
           {qaResult && qaResult.answer && (
             <div className="answer-box" ref={answerRef}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
-                <div style={{ fontWeight: 600, color: "var(--accent-blue)", fontSize: "13px" }}>
-                  AI TUTOR RESPONSE
+                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                  <span style={{ fontWeight: 600, color: "var(--accent-blue)", fontSize: "13px" }}>
+                    AI TUTOR RESPONSE
+                  </span>
+                  {qaResult.confidence && (
+                    <span className={`confidence-pill confidence-${qaResult.confidence}`}>
+                      <span>●</span>
+                      <span>
+                        Grounded: {qaResult.confidence.toUpperCase()}
+                        {qaResult.confidence_score !== undefined ? ` (${Math.round(qaResult.confidence_score * 100)}%)` : ""}
+                      </span>
+                    </span>
+                  )}
                 </div>
                 <span className="scope-response-tag">
                   <Filter size={11} />
@@ -767,7 +918,7 @@ export default function App() {
                 </ReactMarkdown>
               </div>
 
-              {/* Action Buttons: Copy & Regenerate */}
+              {/* Action Buttons: Copy, Regenerate, and Export */}
               <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 14, paddingTop: 10, borderTop: "1px solid var(--border-color)" }}>
                 <button
                   type="button"
@@ -780,6 +931,15 @@ export default function App() {
                 >
                   <Copy size={13} />
                   <span>Copy</span>
+                </button>
+                <button
+                  type="button"
+                  className="secondary-btn"
+                  onClick={() => exportMarkdown(`answer_${Date.now()}`, `# Question: ${question}\n\n${qaResult.answer}`)}
+                  title="Export this answer as Markdown"
+                >
+                  <Download size={13} />
+                  <span>Export</span>
                 </button>
                 <button
                   type="button"
@@ -808,6 +968,49 @@ export default function App() {
               )}
             </div>
           )}
+
+          {/* Conversation Memory Drawer */}
+          {chatHistory.length > 0 && (
+            <div style={{ marginTop: 16, paddingTop: 14, borderTop: "1px solid var(--border-color)" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <button 
+                  type="button" 
+                  className="secondary-btn" 
+                  style={{ padding: "5px 10px", fontSize: "12px" }}
+                  onClick={() => setShowHistory(!showHistory)}
+                >
+                  <MessageSquare size={13} />
+                  <span>{showHistory ? "Hide Follow-up History" : `Show Conversation Thread (${Math.floor(chatHistory.length / 2)} turns)`}</span>
+                </button>
+                <button 
+                  type="button" 
+                  className="secondary-btn" 
+                  style={{ padding: "5px 10px", fontSize: "11px", color: "var(--text-muted)" }}
+                  onClick={() => { setChatHistory([]); showToast("Conversation history cleared", "info"); }}
+                >
+                  Clear History
+                </button>
+              </div>
+
+              {showHistory && (
+                <div className="conversation-thread">
+                  {chatHistory.map((turn, i) => (
+                    <div key={i} className={`chat-turn chat-turn-${turn.role}`}>
+                      <div style={{ fontSize: "11px", fontWeight: 700, marginBottom: 4, textTransform: "uppercase", display: "flex", justifyContent: "space-between" }}>
+                        <span>{turn.role === "user" ? "👤 Student" : "🤖 Study Tutor"}</span>
+                        {turn.confidence && (
+                          <span style={{ fontSize: "10px", color: turn.confidence === "high" ? "#10b981" : "#f59e0b" }}>
+                            {turn.confidence.toUpperCase()}
+                          </span>
+                        )}
+                      </div>
+                      <div style={{ whiteSpace: "pre-line" }}>{turn.content}</div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
 
@@ -829,17 +1032,18 @@ export default function App() {
             </span>
           </div>
 
-          <div style={{ display: "flex", gap: 10, marginBottom: 16 }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginBottom: 16, alignItems: "center" }}>
             <input
               type="text"
               className="text-input"
+              style={{ flex: "1 1 240px" }}
               value={quizTopic}
               onChange={(e) => setQuizTopic(e.target.value)}
-              placeholder="Enter topic from your notes (e.g. Osmosis & Cell Organelles)..."
+              placeholder="Enter topic from your notes (e.g. Patent requirements and infringements)..."
             />
             <select
               className="text-input"
-              style={{ width: "120px" }}
+              style={{ width: "100px" }}
               value={numQuestions}
               onChange={(e) => setNumQuestions(Number(e.target.value))}
             >
@@ -847,13 +1051,38 @@ export default function App() {
               <option value={3}>3 Qs</option>
               <option value={5}>5 Qs</option>
             </select>
+
+            <div className="difficulty-selector">
+              <button 
+                type="button"
+                className={`diff-btn ${quizDifficulty === "easy" ? "active-easy" : ""}`}
+                onClick={() => setQuizDifficulty("easy")}
+              >
+                Easy
+              </button>
+              <button 
+                type="button"
+                className={`diff-btn ${quizDifficulty === "medium" ? "active-medium" : ""}`}
+                onClick={() => setQuizDifficulty("medium")}
+              >
+                Medium
+              </button>
+              <button 
+                type="button"
+                className={`diff-btn ${quizDifficulty === "hard" ? "active-hard" : ""}`}
+                onClick={() => setQuizDifficulty("hard")}
+              >
+                Hard
+              </button>
+            </div>
+
             <button 
               className="primary-btn"
               onClick={handleGenerateQuiz}
               disabled={!quizTopic.trim() || quizLoading}
             >
               {quizLoading ? <span className="spinner"></span> : <Sparkles size={16} />}
-              <span>Generate</span>
+              <span>Generate Quiz</span>
             </button>
           </div>
 
@@ -868,7 +1097,7 @@ export default function App() {
             <div>
               {quizSubmitted && (
                 <div className="score-banner">
-                  <h3>Quiz Result</h3>
+                  <h3>Quiz Result ({quizDifficulty.toUpperCase()})</h3>
                   <p style={{ fontSize: "22px", fontWeight: 700, margin: "8px 0" }}>
                     {calculateQuizScore()} / {quizData.questions.length} Correct
                   </p>
@@ -921,6 +1150,15 @@ export default function App() {
               ))}
 
               <div style={{ marginTop: 20, display: "flex", justifyContent: "flex-end", gap: 10 }}>
+                <button
+                  type="button"
+                  className="secondary-btn"
+                  onClick={exportQuizCSV}
+                  title="Download quiz as CSV"
+                >
+                  <Download size={14} />
+                  <span>Export CSV</span>
+                </button>
                 {!quizSubmitted ? (
                   <button 
                     className="primary-btn"
@@ -947,13 +1185,13 @@ export default function App() {
         </div>
       )}
 
-      {/* Tab 3: Tools (Explain & Summarize) */}
-      {activeTab === "tools" && (
+      {/* Tab 3: Interactive Flashcards */}
+      {activeTab === "flashcards" && (
         <div className="glass-card">
           <div className="card-header">
             <div className="card-title">
-              <Sparkles size={18} color="#ec4899" />
-              <span>Agent Study Actions</span>
+              <Layers size={18} color="#6366f1" />
+              <span>Interactive Flashcard Decks</span>
             </div>
             <span className="scope-response-tag">
               <Filter size={11} />
@@ -966,23 +1204,167 @@ export default function App() {
           </div>
 
           <div style={{ display: "flex", gap: 10, marginBottom: 16 }}>
+            <input
+              type="text"
+              className="text-input"
+              value={flashcardsTopic}
+              onChange={(e) => setFlashcardsTopic(e.target.value)}
+              placeholder="Enter topic for flashcards (e.g. Copyright doctrines or Patent criteria)..."
+            />
+            <button
+              className="primary-btn"
+              onClick={handleGenerateFlashcards}
+              disabled={!flashcardsTopic.trim() || flashcardsLoading}
+            >
+              {flashcardsLoading ? <span className="spinner"></span> : <Sparkles size={16} />}
+              <span>Create Deck</span>
+            </button>
+          </div>
+
+          {flashcardsData?.error && (
+            <div className="file-info-badge" style={{ borderColor: "rgba(239, 68, 68, 0.4)", color: "#f87171" }}>
+              <AlertCircle size={16} />
+              <span>{flashcardsData.error}</span>
+            </div>
+          )}
+
+          {flashcardsData?.flashcards && flashcardsData.flashcards.length > 0 && (
+            <div className="flashcards-container">
+              {(() => {
+                const card = flashcardsData.flashcards[currentCardIdx];
+                return (
+                  <>
+                    <div 
+                      className={`flashcard-box ${isCardFlipped ? "flashcard-back-style" : ""}`}
+                      onClick={() => setIsCardFlipped(!isCardFlipped)}
+                      title="Click anywhere on card to flip"
+                    >
+                      <div className="flashcard-top">
+                        <span className="flashcard-tag">
+                          {card.concept || "Concept"}
+                        </span>
+                        <span className="flashcard-hint">
+                          <RotateCw size={12} />
+                          <span>{isCardFlipped ? "Answer / Back" : "Prompt / Front"} (Click to flip)</span>
+                        </span>
+                      </div>
+
+                      <div className="flashcard-content">
+                        {isCardFlipped ? card.back : card.front}
+                      </div>
+
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 16 }}>
+                        <span style={{ fontSize: "12px", color: "var(--text-muted)" }}>
+                          Card {currentCardIdx + 1} of {flashcardsData.flashcards.length}
+                        </span>
+                        <span style={{ fontSize: "11px", color: "var(--accent-purple)", fontWeight: 600 }}>
+                          {isCardFlipped ? "Flip to Question" : "Flip to Answer"}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Flashcard Navigation */}
+                    <div className="flashcard-nav">
+                      <button
+                        className="secondary-btn"
+                        disabled={currentCardIdx === 0}
+                        onClick={() => {
+                          setCurrentCardIdx((idx) => Math.max(0, idx - 1));
+                          setIsCardFlipped(false);
+                        }}
+                      >
+                        Previous
+                      </button>
+
+                      <div style={{ display: "flex", gap: 8 }}>
+                        <button
+                          className="secondary-btn"
+                          onClick={() => setIsCardFlipped((f) => !f)}
+                        >
+                          <RotateCw size={13} />
+                          <span>Flip Card</span>
+                        </button>
+                        <button
+                          className="secondary-btn"
+                          onClick={exportFlashcardsCSV}
+                          title="Export flashcards as CSV"
+                        >
+                          <Download size={13} />
+                          <span>Export CSV</span>
+                        </button>
+                      </div>
+
+                      <button
+                        className="secondary-btn"
+                        disabled={currentCardIdx === flashcardsData.flashcards.length - 1}
+                        onClick={() => {
+                          setCurrentCardIdx((idx) => Math.min(flashcardsData.flashcards.length - 1, idx + 1));
+                          setIsCardFlipped(false);
+                        }}
+                      >
+                        Next
+                      </button>
+                    </div>
+                  </>
+                );
+              })()}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Tab 4: Tools (Explain, Summarize, Study Plan) */}
+      {activeTab === "tools" && (
+        <div className="glass-card">
+          <div className="card-header">
+            <div className="card-title">
+              <Sparkles size={18} color="#ec4899" />
+              <span>Study Tools & Roadmap Agent</span>
+            </div>
+            <span className="scope-response-tag">
+              <Filter size={11} />
+              <span>
+                {selectedDocId === "all"
+                  ? "All Documents"
+                  : (documents.find((d) => d.doc_id === selectedDocId)?.filename || selectedDocId)}
+              </span>
+            </span>
+          </div>
+
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginBottom: 16, alignItems: "center" }}>
             <select
               className="text-input"
-              style={{ width: "200px" }}
+              style={{ width: "210px" }}
               value={toolAction}
               onChange={(e) => setToolAction(e.target.value)}
             >
               <option value="explain">Explain Simply</option>
               <option value="summarize">Summarize Key Points</option>
+              <option value="study_plan">Generate Study Roadmap</option>
             </select>
 
             <input
               type="text"
               className="text-input"
+              style={{ flex: "1 1 200px" }}
               value={toolTopic}
               onChange={(e) => setToolTopic(e.target.value)}
-              placeholder="Topic or concept to process..."
+              placeholder={toolAction === "study_plan" ? "Topic for revision plan (e.g. Unit 1 IPR)..." : "Topic or concept..."}
             />
+
+            {toolAction === "study_plan" && (
+              <select
+                className="text-input"
+                style={{ width: "130px" }}
+                value={studyTimeframe}
+                onChange={(e) => setStudyTimeframe(e.target.value)}
+              >
+                <option value="3 days">3 Days</option>
+                <option value="1 week">1 Week</option>
+                <option value="2 weeks">2 Weeks</option>
+                <option value="1 month">1 Month</option>
+              </select>
+            )}
 
             <button
               className="primary-btn"
@@ -990,18 +1372,28 @@ export default function App() {
               disabled={!toolTopic.trim() || toolLoading}
             >
               {toolLoading ? <span className="spinner"></span> : <Sparkles size={16} />}
-              <span>Run Action</span>
+              <span>{toolAction === "study_plan" ? "Build Roadmap" : "Run Action"}</span>
             </button>
           </div>
 
           {toolResult && (
             <div className="answer-box">
-              <div style={{ fontWeight: 600, color: "var(--accent-purple)", marginBottom: 8, fontSize: "13px" }}>
-                {toolAction.toUpperCase()} RESULT
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+                <div style={{ fontWeight: 600, color: "var(--accent-purple)", fontSize: "13px" }}>
+                  {toolAction.toUpperCase()} RESULT
+                </div>
+                <button
+                  className="secondary-btn"
+                  style={{ padding: "4px 9px", fontSize: "11px" }}
+                  onClick={() => exportMarkdown(`${toolAction}_${Date.now()}`, `# ${toolTopic}\n\n${toolResult.plan || toolResult.explanation || toolResult.summary}`)}
+                >
+                  <Download size={12} />
+                  <span>Export Notes</span>
+                </button>
               </div>
               <div className="markdown-content">
                 <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                  {toolResult.explanation || toolResult.summary || toolResult.error}
+                  {toolResult.plan || toolResult.explanation || toolResult.summary || toolResult.error}
                 </ReactMarkdown>
               </div>
             </div>

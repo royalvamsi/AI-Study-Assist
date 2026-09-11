@@ -1,13 +1,14 @@
 import os
 import shutil
 import uuid
+import json
 from typing import Optional, List
 from fastapi import FastAPI, UploadFile, File, Form, HTTPException
 from fastapi.responses import StreamingResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-from rag import ingest_document, retrieve, get_stats, get_documents, delete_document
+from rag import ingest_document, retrieve, retrieve_detailed, get_stats, get_documents, delete_document
 from llm import ask_llm, get_groq_client, SYSTEM_PROMPT
 from agent import route_agent
 from cache import get_cached_answer, set_cached_answer, clear_cache, cache_stats
@@ -41,6 +42,8 @@ class AgentRequest(BaseModel):
     payload: str
     num_questions: Optional[int] = 3
     doc_id: Optional[str] = None
+    difficulty: Optional[str] = "medium"
+    timeframe: Optional[str] = "1 week"
 
 @app.get("/")
 async def root():
@@ -209,9 +212,10 @@ async def delete_doc(doc_id: str):
 async def ask_question(
     question: str = Form(...),
     top_k: int = Form(4),
-    doc_id: Optional[str] = Form(None)
+    doc_id: Optional[str] = Form(None),
+    history: Optional[str] = Form(None)
 ):
-    """Semantic retrieval and grounded LLM answer generation with optional document scoping and caching."""
+    """Semantic retrieval and grounded LLM answer generation with conversation memory, confidence score, and document scoping."""
     q = question.strip()
     if not q:
         raise HTTPException(status_code=400, detail="Question cannot be empty.")
@@ -228,34 +232,56 @@ async def ask_question(
             "sources": [],
             "chunks_found": 0,
             "cached": False,
-            "doc_id": target_doc_id
+            "doc_id": target_doc_id,
+            "confidence": "low",
+            "confidence_score": 0.0
         }
     
-    # Check cache first
-    cached = get_cached_answer(q, doc_id=target_doc_id)
-    if cached:
-        return {**cached, "cached": True}
+    # Parse conversation history if provided
+    parsed_history = []
+    if history:
+        try:
+            parsed_history = json.loads(history)
+            if not isinstance(parsed_history, list):
+                parsed_history = []
+        except Exception:
+            parsed_history = []
+
+    # Check cache first (only if no multi-turn history)
+    if not parsed_history:
+        cached = get_cached_answer(q, doc_id=target_doc_id)
+        if cached:
+            return {**cached, "cached": True}
     
     try:
-        chunks = retrieve(q, top_k=top_k, doc_id=target_doc_id)
+        retrieval_data = retrieve_detailed(q, top_k=top_k, doc_id=target_doc_id)
+        chunks = retrieval_data["chunks"]
+        confidence = retrieval_data["confidence"]
+        confidence_score = retrieval_data["score"]
+
         if not chunks:
             return {
                 "answer": "No study documents found for this query within the selected scope. Please select 'All Documents' or upload relevant study notes.",
                 "sources": [],
                 "chunks_found": 0,
                 "cached": False,
-                "doc_id": target_doc_id
+                "doc_id": target_doc_id,
+                "confidence": "low",
+                "confidence_score": 0.0
             }
         
-        answer = ask_llm(q, chunks)
+        answer = ask_llm(q, chunks, history=parsed_history)
         result = {
             "question": q,
             "answer": answer,
             "sources": chunks[:top_k],
             "chunks_found": len(chunks),
-            "doc_id": target_doc_id
+            "doc_id": target_doc_id,
+            "confidence": confidence,
+            "confidence_score": confidence_score
         }
-        set_cached_answer(q, result, doc_id=target_doc_id)
+        if not parsed_history:
+            set_cached_answer(q, result, doc_id=target_doc_id)
         return {**result, "cached": False}
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"An error occurred: {str(e)}")
@@ -267,9 +293,10 @@ async def get_cache_stats():
 @app.post("/ask-stream")
 async def ask_stream(
     question: str = Form(...),
-    doc_id: Optional[str] = Form(None)
+    doc_id: Optional[str] = Form(None),
+    history: Optional[str] = Form(None)
 ):
-    """Streaming version of /ask — returns tokens as they are generated with document scoping."""
+    """Streaming version of /ask with conversation memory and document scoping."""
     q = question.strip()
     if not q:
         raise HTTPException(status_code=400, detail="Question cannot be empty.")
@@ -286,29 +313,49 @@ async def ask_stream(
     chunks = retrieve(q, doc_id=target_doc_id)
     if not chunks:
         def empty_gen():
-            yield "No study documents found for this query within the selected scope. Please upload a PDF or select 'All Documents'."
+            yield "No study documents found for this query within the selected scope. Please upload a document or select 'All Documents'."
         return StreamingResponse(empty_gen(), media_type="text/plain")
     
+    # Parse conversation history
+    parsed_history = []
+    if history:
+        try:
+            parsed_history = json.loads(history)
+            if not isinstance(parsed_history, list):
+                parsed_history = []
+        except Exception:
+            parsed_history = []
+
     context = "\n\n---\n\n".join(chunks)
-    prompt = f"""You are an expert AI Study Assistant. Answer the question using ONLY the provided context.
-If the answer is not in the context, say so. Be clear, concise, and educational.
+    system_instruction = f"""{SYSTEM_PROMPT}
 
-Context:
-{context}
+Answer the student's questions using ONLY the provided context from their uploaded study materials.
+If the answer is not present or cannot be directly inferred from the context, state:
+"I don't have enough information from your uploaded study documents to answer that."
+Do NOT invent facts outside the context. Maintain helpful educational continuity.
 
-Question: {q}
+Study Materials Context:
+{context}"""
 
-Answer:"""
+    messages = [{"role": "system", "content": system_instruction}]
+    if parsed_history:
+        for turn in parsed_history[-6:]:
+            role = turn.get("role")
+            content = turn.get("content", "").strip()
+            if role in ("user", "assistant") and content:
+                messages.append({"role": role, "content": content})
+
+    messages.append({
+        "role": "user",
+        "content": f"Student Question: {q}\n\nAnswer grounded only in the study context:"
+    })
 
     def generate():
         try:
             client = get_groq_client()
             stream = client.chat.completions.create(
                 model="openai/gpt-oss-20b",
-                messages=[
-                    {"role": "system", "content": SYSTEM_PROMPT},
-                    {"role": "user", "content": prompt}
-                ],
+                messages=messages,
                 temperature=0.2,
                 stream=True,
             )
@@ -326,11 +373,13 @@ async def agent_endpoint(
     action: str = Form(...),
     payload: str = Form(...),
     num_questions: int = Form(3),
-    doc_id: Optional[str] = Form(None)
+    doc_id: Optional[str] = Form(None),
+    difficulty: str = Form("medium"),
+    timeframe: str = Form("1 week")
 ):
     """
     Tool-calling Agent endpoint with optional document scoping.
-    Actions supported: 'quiz', 'explain', 'summarize'
+    Actions supported: 'quiz', 'flashcards', 'study_plan', 'explain', 'summarize'
     """
     p = payload.strip()
     if not p:
@@ -349,7 +398,14 @@ async def agent_endpoint(
     target_doc_id = resolve_target_doc_id(doc_id)
 
     try:
-        result = route_agent(action=action, payload=p, num_questions=num_questions, doc_id=target_doc_id)
+        result = route_agent(
+            action=action, 
+            payload=p, 
+            num_questions=num_questions, 
+            doc_id=target_doc_id,
+            difficulty=difficulty,
+            timeframe=timeframe
+        )
         return result
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Agent error: {str(e)}")

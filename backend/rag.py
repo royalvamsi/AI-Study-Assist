@@ -1,5 +1,5 @@
 import os
-from typing import List, Optional, Tuple
+from typing import List, Optional, Tuple, Dict, Any
 import chromadb
 from fastembed import TextEmbedding
 from fastembed.rerank.cross_encoder import TextCrossEncoder
@@ -230,27 +230,29 @@ def delete_document(doc_id: str) -> dict:
         "files_deleted": deleted_files
     }
 
-def retrieve(query: str, top_k: int = 4, doc_id: Optional[str] = None, rerank: bool = True) -> List[str]:
+def retrieve_detailed(query: str, top_k: int = 4, doc_id: Optional[str] = None, rerank: bool = True) -> Dict[str, Any]:
     """
-    Retrieves the most semantically relevant text chunks for a student query.
-    Optionally scopes retrieval to a specific document (doc_id).
-    Optionally reranks with a cross-encoder for higher precision.
+    Retrieves semantically relevant text chunks along with confidence scoring.
+    Returns:
+      {
+        "chunks": List[str],
+        "confidence": "high" | "medium" | "low",
+        "score": float, # 0.0 to 1.0
+        "top_distance": float
+      }
     """
     count = collection.count()
     if count == 0:
-        return []
+        return {"chunks": [], "confidence": "low", "score": 0.0, "top_distance": 1.0}
     
     where_filter = {"doc_id": doc_id} if (doc_id and doc_id != "all") else None
-
-    # Over-fetch when reranking, then trim to top_k after scoring
     fetch_k = min(top_k * 3, count) if rerank else min(top_k, count)
     
-    # If filtered to a specific document, safely clamp fetch_k to the document's chunk count
     if where_filter:
         matching = collection.get(where=where_filter, include=[])
         matching_count = len(matching.get("ids", []))
         if matching_count == 0:
-            return []
+            return {"chunks": [], "confidence": "low", "score": 0.0, "top_distance": 1.0}
         fetch_k = min(fetch_k, matching_count)
 
     embedder = get_embedder()
@@ -258,7 +260,8 @@ def retrieve(query: str, top_k: int = 4, doc_id: Optional[str] = None, rerank: b
     
     query_kwargs = {
         "query_embeddings": [query_embedding],
-        "n_results": fetch_k
+        "n_results": fetch_k,
+        "include": ["documents", "distances"]
     }
     if where_filter:
         query_kwargs["where"] = where_filter
@@ -266,10 +269,23 @@ def retrieve(query: str, top_k: int = 4, doc_id: Optional[str] = None, rerank: b
     results = collection.query(**query_kwargs)
     
     if not (results and "documents" in results and results["documents"] and results["documents"][0]):
-        return []
+        return {"chunks": [], "confidence": "low", "score": 0.0, "top_distance": 1.0}
     
     chunks = results["documents"][0]
+    distances = results.get("distances", [[]])[0] if "distances" in results else []
+    top_distance = distances[0] if distances else 0.5
     
+    # Calculate similarity score: cosine distance in ChromaDB is usually 0..2
+    sim_score = max(0.0, min(1.0, 1.0 - (top_distance / 2.0 if top_distance > 1.0 else top_distance * 0.65)))
+    sim_score = round(sim_score, 2)
+    
+    if top_distance <= 0.48 or sim_score >= 0.72:
+        confidence = "high"
+    elif top_distance <= 0.75 or sim_score >= 0.48:
+        confidence = "medium"
+    else:
+        confidence = "low"
+
     if rerank and len(chunks) > 1:
         try:
             reranker = get_reranker()
@@ -277,12 +293,20 @@ def retrieve(query: str, top_k: int = 4, doc_id: Optional[str] = None, rerank: b
             scored_chunks = sorted(zip(scores, chunks), key=lambda x: x[0], reverse=True)
             chunks = [chunk for _, chunk in scored_chunks[:top_k]]
         except Exception:
-            # Fallback to original order if reranker fails
             chunks = chunks[:top_k]
     else:
         chunks = chunks[:top_k]
-    
-    return chunks
+
+    return {
+        "chunks": chunks,
+        "confidence": confidence,
+        "score": sim_score,
+        "top_distance": round(top_distance, 3)
+    }
+
+def retrieve(query: str, top_k: int = 4, doc_id: Optional[str] = None, rerank: bool = True) -> List[str]:
+    """Retrieves the most semantically relevant text chunks (backward compatible)."""
+    return retrieve_detailed(query, top_k=top_k, doc_id=doc_id, rerank=rerank)["chunks"]
 
 def get_documents() -> List[dict]:
     """Return distinct uploaded documents with their IDs, filenames, and chunk counts."""
