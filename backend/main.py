@@ -9,6 +9,7 @@ from pydantic import BaseModel
 from rag import ingest_document, retrieve, get_stats
 from llm import ask_llm
 from agent import route_agent
+from cache import get_cached_answer, set_cached_answer, clear_cache, cache_stats
 
 app = FastAPI(
     title="AI Study Assistant API",
@@ -70,6 +71,7 @@ async def upload_pdf(file: UploadFile = File(...)):
             shutil.copyfileobj(file.file, buffer)
         
         num_chunks = ingest_document(file_path, doc_id=doc_id)
+        clear_cache()  # Invalidate cache when new documents are ingested
         return {
             "success": True,
             "filename": file.filename,
@@ -84,10 +86,15 @@ async def upload_pdf(file: UploadFile = File(...)):
 
 @app.post("/ask")
 async def ask_question(question: str = Form(...), top_k: int = Form(4)):
-    """Semantic retrieval and grounded LLM answer generation."""
+    """Semantic retrieval and grounded LLM answer generation with caching."""
     q = question.strip()
     if not q:
         raise HTTPException(status_code=400, detail="Question cannot be empty.")
+    
+    # Check cache first
+    cached = get_cached_answer(q)
+    if cached:
+        return {**cached, "cached": True}
     
     try:
         chunks = retrieve(q, top_k=top_k)
@@ -95,18 +102,25 @@ async def ask_question(question: str = Form(...), top_k: int = Form(4)):
             return {
                 "answer": "No study documents have been uploaded yet, or no relevant content matches your query. Please upload a PDF first.",
                 "sources": [],
-                "chunks_found": 0
+                "chunks_found": 0,
+                "cached": False
             }
         
         answer = ask_llm(q, chunks)
-        return {
+        result = {
             "question": q,
             "answer": answer,
             "sources": chunks[:3],
             "chunks_found": len(chunks)
         }
+        set_cached_answer(q, result)
+        return {**result, "cached": False}
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"An error occurred: {str(e)}")
+
+@app.get("/cache-stats")
+async def get_cache_stats():
+    return cache_stats()
 
 @app.post("/agent")
 async def agent_endpoint(
