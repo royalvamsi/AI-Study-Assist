@@ -552,10 +552,6 @@ export default function App() {
           >
             {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
           </button>
-          <div className="status-badge">
-            <div className="status-dot"></div>
-            <span>{dbStats.total_chunks} Chunks Indexed</span>
-          </div>
         </div>
       </header>
 
