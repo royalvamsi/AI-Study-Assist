@@ -1,26 +1,31 @@
 import os
 from typing import List
 import chromadb
-from sentence_transformers import SentenceTransformer
+from fastembed import TextEmbedding
 from pypdf import PdfReader
 
 CHROMA_PATH = os.path.join(os.path.dirname(__file__), "chroma_db")
 os.makedirs(CHROMA_PATH, exist_ok=True)
 
-# Persistent ChromaDB client and default collection
+# Persistent ChromaDB client and collection
 client = chromadb.PersistentClient(path=CHROMA_PATH)
 collection = client.get_or_create_collection("study_docs")
 
-# Initialize embedding model (runs locally, zero rate limits)
-print("Loading sentence-transformers embedding model (all-MiniLM-L6-v2)...")
-embedder = SentenceTransformer("all-MiniLM-L6-v2")
-print("Embedding model ready.")
+# Initialize fastembed embedding model (fast, ONNX-based, 0 rate limits, zero scipy DLL issues)
+_embedder = None
+
+def get_embedder():
+    global _embedder
+    if _embedder is None:
+        # Uses BAAI/bge-small-en-v1.5 (384 dimensions, industry standard for RAG retrieval)
+        _embedder = TextEmbedding(model_name="BAAI/bge-small-en-v1.5")
+    return _embedder
 
 def extract_text_from_pdf(pdf_path: str) -> str:
     """Extract raw text from an uploaded PDF file."""
     reader = PdfReader(pdf_path)
     full_text = []
-    for idx, page in enumerate(reader.pages):
+    for page in reader.pages:
         text = page.extract_text()
         if text:
             full_text.append(text)
@@ -55,7 +60,8 @@ def ingest_document(pdf_path: str, doc_id: str) -> int:
     if not chunks:
         raise ValueError("Could not create text chunks from document.")
 
-    embeddings = embedder.encode(chunks, show_progress_bar=False).tolist()
+    embedder = get_embedder()
+    embeddings = [emb.tolist() for emb in embedder.embed(chunks)]
     ids = [f"{doc_id}_{i}" for i in range(len(chunks))]
     metadatas = [{"doc_id": doc_id, "chunk_index": i} for i in range(len(chunks))]
     
@@ -71,18 +77,16 @@ def retrieve(query: str, top_k: int = 4) -> List[str]:
     """
     Retrieves the most semantically relevant text chunks for a student query.
     """
-    if collection.count() == 0:
+    count = collection.count()
+    if count == 0:
         return []
     
-    # Cap top_k at existing documents count
-    count = collection.count()
     actual_k = min(top_k, count)
-    if actual_k <= 0:
-        return []
-
-    query_embedding = embedder.encode([query], show_progress_bar=False).tolist()
+    embedder = get_embedder()
+    query_embedding = [emb.tolist() for emb in embedder.embed([query])][0]
+    
     results = collection.query(
-        query_embeddings=query_embedding,
+        query_embeddings=[query_embedding],
         n_results=actual_k
     )
     
