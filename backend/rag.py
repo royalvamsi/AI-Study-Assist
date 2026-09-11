@@ -108,9 +108,9 @@ def retrieve(query: str, top_k: int = 4, rerank: bool = True) -> List[str]:
     if rerank and len(chunks) > 1:
         try:
             reranker = get_reranker()
-            scores = list(reranker.rerank(query, chunks, top_k=top_k))
-            # scores are dicts with 'text' and 'score' keys, sorted by score desc
-            chunks = [item["text"] for item in scores]
+            scores = list(reranker.rerank(query, chunks))
+            scored_chunks = sorted(zip(scores, chunks), key=lambda x: x[0], reverse=True)
+            chunks = [chunk for _, chunk in scored_chunks[:top_k]]
         except Exception:
             # Fallback to original order if reranker fails
             chunks = chunks[:top_k]

@@ -111,7 +111,7 @@ async def ask_question(question: str = Form(...), top_k: int = Form(4)):
         result = {
             "question": q,
             "answer": answer,
-            "sources": chunks[:3],
+            "sources": chunks[:top_k],
             "chunks_found": len(chunks)
         }
         set_cached_answer(q, result)

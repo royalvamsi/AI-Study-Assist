@@ -41,7 +41,7 @@ Context:
     try:
         client = get_groq_client()
         response = client.chat.completions.create(
-            model="openai/gpt-oss-20b",
+            model="openai/gpt-oss-120b",
             messages=[
                 {"role": "system", "content": "You are a JSON-only generating assistant for study quizzes."},
                 {"role": "user", "content": prompt}
