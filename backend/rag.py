@@ -2,6 +2,7 @@ import os
 from typing import List
 import chromadb
 from fastembed import TextEmbedding
+from fastembed.rerank.cross_encoder import TextCrossEncoder
 from pypdf import PdfReader
 
 CHROMA_PATH = os.path.join(os.path.dirname(__file__), "chroma_db")
@@ -13,6 +14,7 @@ collection = client.get_or_create_collection("study_docs")
 
 # Initialize fastembed embedding model (fast, ONNX-based, 0 rate limits, zero scipy DLL issues)
 _embedder = None
+_reranker = None
 
 def get_embedder():
     global _embedder
@@ -20,6 +22,12 @@ def get_embedder():
         # Uses BAAI/bge-small-en-v1.5 (384 dimensions, industry standard for RAG retrieval)
         _embedder = TextEmbedding(model_name="BAAI/bge-small-en-v1.5")
     return _embedder
+
+def get_reranker():
+    global _reranker
+    if _reranker is None:
+        _reranker = TextCrossEncoder(model_name="Xenova/ms-marco-MiniLM-L-6-v2")
+    return _reranker
 
 def extract_text_from_pdf(pdf_path: str) -> str:
     """Extract raw text from an uploaded PDF file."""
@@ -73,26 +81,43 @@ def ingest_document(pdf_path: str, doc_id: str) -> int:
     )
     return len(chunks)
 
-def retrieve(query: str, top_k: int = 4) -> List[str]:
+def retrieve(query: str, top_k: int = 4, rerank: bool = True) -> List[str]:
     """
     Retrieves the most semantically relevant text chunks for a student query.
+    Optionally reranks with a cross-encoder for higher precision.
     """
     count = collection.count()
     if count == 0:
         return []
     
-    actual_k = min(top_k, count)
+    # Over-fetch when reranking, then trim to top_k after scoring
+    fetch_k = min(top_k * 3, count) if rerank else min(top_k, count)
     embedder = get_embedder()
     query_embedding = [emb.tolist() for emb in embedder.embed([query])][0]
     
     results = collection.query(
         query_embeddings=[query_embedding],
-        n_results=actual_k
+        n_results=fetch_k
     )
     
-    if results and "documents" in results and results["documents"]:
-        return results["documents"][0]
-    return []
+    if not (results and "documents" in results and results["documents"]):
+        return []
+    
+    chunks = results["documents"][0]
+    
+    if rerank and len(chunks) > 1:
+        try:
+            reranker = get_reranker()
+            scores = list(reranker.rerank(query, chunks, top_k=top_k))
+            # scores are dicts with 'text' and 'score' keys, sorted by score desc
+            chunks = [item["text"] for item in scores]
+        except Exception:
+            # Fallback to original order if reranker fails
+            chunks = chunks[:top_k]
+    else:
+        chunks = chunks[:top_k]
+    
+    return chunks
 
 def get_stats() -> dict:
     """Return vector store stats."""
