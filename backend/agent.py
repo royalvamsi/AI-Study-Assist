@@ -197,6 +197,7 @@ Organize the plan logically with markdown formatting:
 4. Active Recall & Self-Testing Checkpoints
 5. Common Exam Pitfalls & Things to Watch Out For
 
+Formatting Rule for Tables: When generating tables, keep cell content on a single line. Do not use <br> or other HTML tags — use commas, semicolons, or bullet symbols (•) separated by spaces to separate multiple points within a cell instead.
 Ground all milestones in the study materials provided."""
 
     plan = ask_llm(prompt, chunks)

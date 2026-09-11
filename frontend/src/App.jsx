@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import axios from "axios";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import rehypeRaw from "rehype-raw";
 import { 
   BookOpen, 
   UploadCloud, 
@@ -936,7 +937,7 @@ export default function App() {
                 </span>
               </div>
               <div className="markdown-content">
-                <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeRaw]}>
                   {qaResult.answer}
                 </ReactMarkdown>
               </div>
@@ -1415,7 +1416,7 @@ export default function App() {
                 </button>
               </div>
               <div className="markdown-content">
-                <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeRaw]}>
                   {toolResult.plan || toolResult.explanation || toolResult.summary || toolResult.error}
                 </ReactMarkdown>
               </div>
