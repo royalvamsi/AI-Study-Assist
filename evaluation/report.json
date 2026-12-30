@@ -1,0 +1,1782 @@
+{
+  "version": "v2-offline",
+  "scope": "Component fixtures, no live inference",
+  "git": "local working tree",
+  "total": 150,
+  "passed": 150,
+  "unavailable": 0,
+  "p50_ms": 0.146,
+  "p95_ms": 24.031,
+  "cases": [
+    {
+      "id": "v2-001",
+      "category": "direct retrieval",
+      "prompt": "What are mitochondria?",
+      "expected": [
+        "0"
+      ],
+      "actual": [
+        "0"
+      ],
+      "passed": true,
+      "ms": 0.935
+    },
+    {
+      "id": "v2-002",
+      "category": "direct retrieval",
+      "prompt": "What are ribosomes?",
+      "expected": [
+        "1"
+      ],
+      "actual": [
+        "1"
+      ],
+      "passed": true,
+      "ms": 0.35
+    },
+    {
+      "id": "v2-003",
+      "category": "direct retrieval",
+      "prompt": "What are chloroplasts?",
+      "expected": [
+        "2"
+      ],
+      "actual": [
+        "2"
+      ],
+      "passed": true,
+      "ms": 0.287
+    },
+    {
+      "id": "v2-004",
+      "category": "direct retrieval",
+      "prompt": "What are osmosis?",
+      "expected": [
+        "3"
+      ],
+      "actual": [
+        "3"
+      ],
+      "passed": true,
+      "ms": 0.132
+    },
+    {
+      "id": "v2-005",
+      "category": "direct retrieval",
+      "prompt": "What are enzymes?",
+      "expected": [
+        "4"
+      ],
+      "actual": [
+        "4"
+      ],
+      "passed": true,
+      "ms": 0.131
+    },
+    {
+      "id": "v2-006",
+      "category": "direct retrieval",
+      "prompt": "What are indexes?",
+      "expected": [
+        "5"
+      ],
+      "actual": [
+        "5"
+      ],
+      "passed": true,
+      "ms": 0.128
+    },
+    {
+      "id": "v2-007",
+      "category": "direct retrieval",
+      "prompt": "What are transactions?",
+      "expected": [
+        "6"
+      ],
+      "actual": [
+        "6"
+      ],
+      "passed": true,
+      "ms": 0.128
+    },
+    {
+      "id": "v2-008",
+      "category": "direct retrieval",
+      "prompt": "What are normalization?",
+      "expected": [
+        "7"
+      ],
+      "actual": [
+        "7"
+      ],
+      "passed": true,
+      "ms": 0.131
+    },
+    {
+      "id": "v2-009",
+      "category": "direct retrieval",
+      "prompt": "What are joins?",
+      "expected": [
+        "8"
+      ],
+      "actual": [
+        "8"
+      ],
+      "passed": true,
+      "ms": 0.129
+    },
+    {
+      "id": "v2-010",
+      "category": "direct retrieval",
+      "prompt": "What are deadlocks?",
+      "expected": [
+        "9"
+      ],
+      "actual": [
+        "9"
+      ],
+      "passed": true,
+      "ms": 0.128
+    },
+    {
+      "id": "v2-011",
+      "category": "direct retrieval",
+      "prompt": "What are stacks?",
+      "expected": [
+        "10"
+      ],
+      "actual": [
+        "10"
+      ],
+      "passed": true,
+      "ms": 0.151
+    },
+    {
+      "id": "v2-012",
+      "category": "direct retrieval",
+      "prompt": "What are queues?",
+      "expected": [
+        "11"
+      ],
+      "actual": [
+        "11"
+      ],
+      "passed": true,
+      "ms": 0.128
+    },
+    {
+      "id": "v2-013",
+      "category": "direct retrieval",
+      "prompt": "What are heaps?",
+      "expected": [
+        "12"
+      ],
+      "actual": [
+        "12"
+      ],
+      "passed": true,
+      "ms": 0.126
+    },
+    {
+      "id": "v2-014",
+      "category": "direct retrieval",
+      "prompt": "What are trees?",
+      "expected": [
+        "13"
+      ],
+      "actual": [
+        "13"
+      ],
+      "passed": true,
+      "ms": 0.127
+    },
+    {
+      "id": "v2-015",
+      "category": "direct retrieval",
+      "prompt": "What are graphs?",
+      "expected": [
+        "14"
+      ],
+      "actual": [
+        "14"
+      ],
+      "passed": true,
+      "ms": 0.126
+    },
+    {
+      "id": "v2-016",
+      "category": "direct retrieval",
+      "prompt": "What are precision?",
+      "expected": [
+        "15"
+      ],
+      "actual": [
+        "15"
+      ],
+      "passed": true,
+      "ms": 0.126
+    },
+    {
+      "id": "v2-017",
+      "category": "direct retrieval",
+      "prompt": "What are recall?",
+      "expected": [
+        "16"
+      ],
+      "actual": [
+        "16"
+      ],
+      "passed": true,
+      "ms": 0.162
+    },
+    {
+      "id": "v2-018",
+      "category": "direct retrieval",
+      "prompt": "What are regression?",
+      "expected": [
+        "17"
+      ],
+      "actual": [
+        "17"
+      ],
+      "passed": true,
+      "ms": 0.169
+    },
+    {
+      "id": "v2-019",
+      "category": "direct retrieval",
+      "prompt": "What are classification?",
+      "expected": [
+        "18"
+      ],
+      "actual": [
+        "18"
+      ],
+      "passed": true,
+      "ms": 0.16
+    },
+    {
+      "id": "v2-020",
+      "category": "direct retrieval",
+      "prompt": "What are clustering?",
+      "expected": [
+        "19"
+      ],
+      "actual": [
+        "19"
+      ],
+      "passed": true,
+      "ms": 0.243
+    },
+    {
+      "id": "v2-021",
+      "category": "direct retrieval",
+      "prompt": "What are voltage?",
+      "expected": [
+        "20"
+      ],
+      "actual": [
+        "20"
+      ],
+      "passed": true,
+      "ms": 0.265
+    },
+    {
+      "id": "v2-022",
+      "category": "direct retrieval",
+      "prompt": "What are resistance?",
+      "expected": [
+        "21"
+      ],
+      "actual": [
+        "21"
+      ],
+      "passed": true,
+      "ms": 0.279
+    },
+    {
+      "id": "v2-023",
+      "category": "direct retrieval",
+      "prompt": "What are gravity?",
+      "expected": [
+        "22"
+      ],
+      "actual": [
+        "22"
+      ],
+      "passed": true,
+      "ms": 0.266
+    },
+    {
+      "id": "v2-024",
+      "category": "direct retrieval",
+      "prompt": "What are velocity?",
+      "expected": [
+        "23"
+      ],
+      "actual": [
+        "23"
+      ],
+      "passed": true,
+      "ms": 0.232
+    },
+    {
+      "id": "v2-025",
+      "category": "direct retrieval",
+      "prompt": "What are acceleration?",
+      "expected": [
+        "24"
+      ],
+      "actual": [
+        "24"
+      ],
+      "passed": true,
+      "ms": 0.133
+    },
+    {
+      "id": "v2-026",
+      "category": "two sources",
+      "prompt": "Compare mitochondria and indexes",
+      "expected": [
+        "0",
+        "5"
+      ],
+      "actual": [
+        "0",
+        "5"
+      ],
+      "passed": true,
+      "ms": 0.146
+    },
+    {
+      "id": "v2-027",
+      "category": "two sources",
+      "prompt": "Compare ribosomes and transactions",
+      "expected": [
+        "1",
+        "6"
+      ],
+      "actual": [
+        "1",
+        "6"
+      ],
+      "passed": true,
+      "ms": 0.147
+    },
+    {
+      "id": "v2-028",
+      "category": "two sources",
+      "prompt": "Compare chloroplasts and normalization",
+      "expected": [
+        "2",
+        "7"
+      ],
+      "actual": [
+        "2",
+        "7"
+      ],
+      "passed": true,
+      "ms": 0.141
+    },
+    {
+      "id": "v2-029",
+      "category": "two sources",
+      "prompt": "Compare osmosis and joins",
+      "expected": [
+        "3",
+        "8"
+      ],
+      "actual": [
+        "3",
+        "8"
+      ],
+      "passed": true,
+      "ms": 0.139
+    },
+    {
+      "id": "v2-030",
+      "category": "two sources",
+      "prompt": "Compare enzymes and deadlocks",
+      "expected": [
+        "4",
+        "9"
+      ],
+      "actual": [
+        "4",
+        "9"
+      ],
+      "passed": true,
+      "ms": 0.14
+    },
+    {
+      "id": "v2-031",
+      "category": "two sources",
+      "prompt": "Compare indexes and stacks",
+      "expected": [
+        "10",
+        "5"
+      ],
+      "actual": [
+        "10",
+        "5"
+      ],
+      "passed": true,
+      "ms": 0.138
+    },
+    {
+      "id": "v2-032",
+      "category": "two sources",
+      "prompt": "Compare transactions and queues",
+      "expected": [
+        "11",
+        "6"
+      ],
+      "actual": [
+        "11",
+        "6"
+      ],
+      "passed": true,
+      "ms": 0.138
+    },
+    {
+      "id": "v2-033",
+      "category": "two sources",
+      "prompt": "Compare normalization and heaps",
+      "expected": [
+        "12",
+        "7"
+      ],
+      "actual": [
+        "12",
+        "7"
+      ],
+      "passed": true,
+      "ms": 0.14
+    },
+    {
+      "id": "v2-034",
+      "category": "two sources",
+      "prompt": "Compare joins and trees",
+      "expected": [
+        "13",
+        "8"
+      ],
+      "actual": [
+        "13",
+        "8"
+      ],
+      "passed": true,
+      "ms": 0.146
+    },
+    {
+      "id": "v2-035",
+      "category": "two sources",
+      "prompt": "Compare deadlocks and graphs",
+      "expected": [
+        "14",
+        "9"
+      ],
+      "actual": [
+        "14",
+        "9"
+      ],
+      "passed": true,
+      "ms": 0.141
+    },
+    {
+      "id": "v2-036",
+      "category": "two sources",
+      "prompt": "Compare stacks and precision",
+      "expected": [
+        "10",
+        "15"
+      ],
+      "actual": [
+        "10",
+        "15"
+      ],
+      "passed": true,
+      "ms": 0.139
+    },
+    {
+      "id": "v2-037",
+      "category": "two sources",
+      "prompt": "Compare queues and recall",
+      "expected": [
+        "11",
+        "16"
+      ],
+      "actual": [
+        "11",
+        "16"
+      ],
+      "passed": true,
+      "ms": 0.137
+    },
+    {
+      "id": "v2-038",
+      "category": "two sources",
+      "prompt": "Compare heaps and regression",
+      "expected": [
+        "12",
+        "17"
+      ],
+      "actual": [
+        "12",
+        "17"
+      ],
+      "passed": true,
+      "ms": 0.138
+    },
+    {
+      "id": "v2-039",
+      "category": "two sources",
+      "prompt": "Compare trees and classification",
+      "expected": [
+        "13",
+        "18"
+      ],
+      "actual": [
+        "13",
+        "18"
+      ],
+      "passed": true,
+      "ms": 0.14
+    },
+    {
+      "id": "v2-040",
+      "category": "two sources",
+      "prompt": "Compare graphs and clustering",
+      "expected": [
+        "14",
+        "19"
+      ],
+      "actual": [
+        "14",
+        "19"
+      ],
+      "passed": true,
+      "ms": 0.142
+    },
+    {
+      "id": "v2-041",
+      "category": "two sources",
+      "prompt": "Compare precision and voltage",
+      "expected": [
+        "15",
+        "20"
+      ],
+      "actual": [
+        "15",
+        "20"
+      ],
+      "passed": true,
+      "ms": 0.191
+    },
+    {
+      "id": "v2-042",
+      "category": "two sources",
+      "prompt": "Compare recall and resistance",
+      "expected": [
+        "16",
+        "21"
+      ],
+      "actual": [
+        "16",
+        "21"
+      ],
+      "passed": true,
+      "ms": 0.141
+    },
+    {
+      "id": "v2-043",
+      "category": "two sources",
+      "prompt": "Compare regression and gravity",
+      "expected": [
+        "17",
+        "22"
+      ],
+      "actual": [
+        "17",
+        "22"
+      ],
+      "passed": true,
+      "ms": 0.209
+    },
+    {
+      "id": "v2-044",
+      "category": "two sources",
+      "prompt": "Compare classification and velocity",
+      "expected": [
+        "18",
+        "23"
+      ],
+      "actual": [
+        "18",
+        "23"
+      ],
+      "passed": true,
+      "ms": 0.212
+    },
+    {
+      "id": "v2-045",
+      "category": "two sources",
+      "prompt": "Compare clustering and acceleration",
+      "expected": [
+        "19",
+        "24"
+      ],
+      "actual": [
+        "19",
+        "24"
+      ],
+      "passed": true,
+      "ms": 0.211
+    },
+    {
+      "id": "v2-046",
+      "category": "abstention",
+      "prompt": "Explain jupiter",
+      "expected": [],
+      "actual": [],
+      "passed": true,
+      "ms": 0.225
+    },
+    {
+      "id": "v2-047",
+      "category": "abstention",
+      "prompt": "Explain mozart",
+      "expected": [],
+      "actual": [],
+      "passed": true,
+      "ms": 0.207
+    },
+    {
+      "id": "v2-048",
+      "category": "abstention",
+      "prompt": "Explain whales",
+      "expected": [],
+      "actual": [],
+      "passed": true,
+      "ms": 0.208
+    },
+    {
+      "id": "v2-049",
+      "category": "abstention",
+      "prompt": "Explain architecture",
+      "expected": [],
+      "actual": [],
+      "passed": true,
+      "ms": 0.209
+    },
+    {
+      "id": "v2-050",
+      "category": "abstention",
+      "prompt": "Explain firewall",
+      "expected": [],
+      "actual": [],
+      "passed": true,
+      "ms": 0.206
+    },
+    {
+      "id": "v2-051",
+      "category": "abstention",
+      "prompt": "Explain auction",
+      "expected": [],
+      "actual": [],
+      "passed": true,
+      "ms": 0.149
+    },
+    {
+      "id": "v2-052",
+      "category": "abstention",
+      "prompt": "Explain inflation",
+      "expected": [],
+      "actual": [],
+      "passed": true,
+      "ms": 0.142
+    },
+    {
+      "id": "v2-053",
+      "category": "abstention",
+      "prompt": "Explain medieval",
+      "expected": [],
+      "actual": [],
+      "passed": true,
+      "ms": 0.144
+    },
+    {
+      "id": "v2-054",
+      "category": "abstention",
+      "prompt": "Explain calculus",
+      "expected": [],
+      "actual": [],
+      "passed": true,
+      "ms": 0.143
+    },
+    {
+      "id": "v2-055",
+      "category": "abstention",
+      "prompt": "Explain algebra",
+      "expected": [],
+      "actual": [],
+      "passed": true,
+      "ms": 0.143
+    },
+    {
+      "id": "v2-056",
+      "category": "abstention",
+      "prompt": "Explain matrix",
+      "expected": [],
+      "actual": [],
+      "passed": true,
+      "ms": 0.143
+    },
+    {
+      "id": "v2-057",
+      "category": "abstention",
+      "prompt": "Explain octopus",
+      "expected": [],
+      "actual": [],
+      "passed": true,
+      "ms": 0.187
+    },
+    {
+      "id": "v2-058",
+      "category": "abstention",
+      "prompt": "Explain architecture-design",
+      "expected": [],
+      "actual": [],
+      "passed": true,
+      "ms": 0.307
+    },
+    {
+      "id": "v2-059",
+      "category": "abstention",
+      "prompt": "Explain eclipses",
+      "expected": [],
+      "actual": [],
+      "passed": true,
+      "ms": 0.284
+    },
+    {
+      "id": "v2-060",
+      "category": "abstention",
+      "prompt": "Explain hydrogen",
+      "expected": [],
+      "actual": [],
+      "passed": true,
+      "ms": 0.284
+    },
+    {
+      "id": "v2-061",
+      "category": "abstention",
+      "prompt": "Explain compiler",
+      "expected": [],
+      "actual": [],
+      "passed": true,
+      "ms": 0.305
+    },
+    {
+      "id": "v2-062",
+      "category": "abstention",
+      "prompt": "Explain geology",
+      "expected": [],
+      "actual": [],
+      "passed": true,
+      "ms": 0.286
+    },
+    {
+      "id": "v2-063",
+      "category": "abstention",
+      "prompt": "Explain poetry",
+      "expected": [],
+      "actual": [],
+      "passed": true,
+      "ms": 0.284
+    },
+    {
+      "id": "v2-064",
+      "category": "abstention",
+      "prompt": "Explain meteorology",
+      "expected": [],
+      "actual": [],
+      "passed": true,
+      "ms": 0.329
+    },
+    {
+      "id": "v2-065",
+      "category": "abstention",
+      "prompt": "Explain chess",
+      "expected": [],
+      "actual": [],
+      "passed": true,
+      "ms": 0.286
+    },
+    {
+      "id": "v2-066",
+      "category": "routing",
+      "prompt": "Teach calculus",
+      "expected": [
+        "Ask"
+      ],
+      "actual": [
+        "Ask"
+      ],
+      "passed": true,
+      "ms": 0.706
+    },
+    {
+      "id": "v2-067",
+      "category": "routing",
+      "prompt": "Define a relationship",
+      "expected": [
+        "Ask"
+      ],
+      "actual": [
+        "Ask"
+      ],
+      "passed": true,
+      "ms": 0.026
+    },
+    {
+      "id": "v2-068",
+      "category": "routing",
+      "prompt": "What is a cell?",
+      "expected": [
+        "Ask"
+      ],
+      "actual": [
+        "Ask"
+      ],
+      "passed": true,
+      "ms": 0.018
+    },
+    {
+      "id": "v2-069",
+      "category": "routing",
+      "prompt": "Explain trees",
+      "expected": [
+        "Explain"
+      ],
+      "actual": [
+        "Explain"
+      ],
+      "passed": true,
+      "ms": 0.018
+    },
+    {
+      "id": "v2-070",
+      "category": "routing",
+      "prompt": "Summarize chapter 2",
+      "expected": [
+        "Summarize"
+      ],
+      "actual": [
+        "Summarize"
+      ],
+      "passed": true,
+      "ms": 0.019
+    },
+    {
+      "id": "v2-071",
+      "category": "routing",
+      "prompt": "Summarise respiration",
+      "expected": [
+        "Summarize"
+      ],
+      "actual": [
+        "Summarize"
+      ],
+      "passed": true,
+      "ms": 0.019
+    },
+    {
+      "id": "v2-072",
+      "category": "routing",
+      "prompt": "Generate flashcards",
+      "expected": [
+        "Flashcards"
+      ],
+      "actual": [
+        "Flashcards"
+      ],
+      "passed": true,
+      "ms": 0.019
+    },
+    {
+      "id": "v2-073",
+      "category": "routing",
+      "prompt": "One flashcard",
+      "expected": [
+        "Flashcards"
+      ],
+      "actual": [
+        "Flashcards"
+      ],
+      "passed": true,
+      "ms": 0.017
+    },
+    {
+      "id": "v2-074",
+      "category": "routing",
+      "prompt": "Make a quiz",
+      "expected": [
+        "Quiz"
+      ],
+      "actual": [
+        "Quiz"
+      ],
+      "passed": true,
+      "ms": 0.015
+    },
+    {
+      "id": "v2-075",
+      "category": "routing",
+      "prompt": "Test me",
+      "expected": [
+        "Quiz"
+      ],
+      "actual": [
+        "Quiz"
+      ],
+      "passed": true,
+      "ms": 0.014
+    },
+    {
+      "id": "v2-076",
+      "category": "routing",
+      "prompt": "Assess my learning",
+      "expected": [
+        "Quiz"
+      ],
+      "actual": [
+        "Quiz"
+      ],
+      "passed": true,
+      "ms": 0.018
+    },
+    {
+      "id": "v2-077",
+      "category": "routing",
+      "prompt": "Plan this week",
+      "expected": [
+        "Plan"
+      ],
+      "actual": [
+        "Plan"
+      ],
+      "passed": true,
+      "ms": 0.016
+    },
+    {
+      "id": "v2-078",
+      "category": "routing",
+      "prompt": "Revision schedule",
+      "expected": [
+        "Plan"
+      ],
+      "actual": [
+        "Plan"
+      ],
+      "passed": true,
+      "ms": 0.017
+    },
+    {
+      "id": "v2-079",
+      "category": "routing",
+      "prompt": "Build a timetable",
+      "expected": [
+        "Plan"
+      ],
+      "actual": [
+        "Plan"
+      ],
+      "passed": true,
+      "ms": 0.017
+    },
+    {
+      "id": "v2-080",
+      "category": "routing",
+      "prompt": "Compare two lectures",
+      "expected": [
+        "Compare"
+      ],
+      "actual": [
+        "Compare"
+      ],
+      "passed": true,
+      "ms": 0.018
+    },
+    {
+      "id": "v2-081",
+      "category": "routing",
+      "prompt": "Compare notes",
+      "expected": [
+        "Compare"
+      ],
+      "actual": [
+        "Compare"
+      ],
+      "passed": true,
+      "ms": 0.016
+    },
+    {
+      "id": "v2-082",
+      "category": "routing",
+      "prompt": "Course under \u20b9500",
+      "expected": [
+        "Explore"
+      ],
+      "actual": [
+        "Explore"
+      ],
+      "passed": true,
+      "ms": 0.025
+    },
+    {
+      "id": "v2-083",
+      "category": "routing",
+      "prompt": "Find resources",
+      "expected": [
+        "Explore"
+      ],
+      "actual": [
+        "Explore"
+      ],
+      "passed": true,
+      "ms": 0.016
+    },
+    {
+      "id": "v2-084",
+      "category": "routing",
+      "prompt": "Budget of 200",
+      "expected": [
+        "Explore"
+      ],
+      "actual": [
+        "Explore"
+      ],
+      "passed": true,
+      "ms": 0.015
+    },
+    {
+      "id": "v2-085",
+      "category": "routing",
+      "prompt": "Any Python courses?",
+      "expected": [
+        "Explore"
+      ],
+      "actual": [
+        "Explore"
+      ],
+      "passed": true,
+      "ms": 0.021
+    },
+    {
+      "id": "v2-086",
+      "category": "workflow",
+      "prompt": "Quiz me on mitochondria and plan seven days at two hours per day",
+      "expected": [
+        "quiz",
+        "plan"
+      ],
+      "actual": [
+        "quiz",
+        "plan"
+      ],
+      "passed": true,
+      "ms": 29.802
+    },
+    {
+      "id": "v2-087",
+      "category": "workflow",
+      "prompt": "Quiz me on ribosomes and plan seven days at two hours per day",
+      "expected": [
+        "quiz",
+        "plan"
+      ],
+      "actual": [
+        "quiz",
+        "plan"
+      ],
+      "passed": true,
+      "ms": 29.24
+    },
+    {
+      "id": "v2-088",
+      "category": "workflow",
+      "prompt": "Quiz me on chloroplasts and plan seven days at two hours per day",
+      "expected": [
+        "quiz",
+        "plan"
+      ],
+      "actual": [
+        "quiz",
+        "plan"
+      ],
+      "passed": true,
+      "ms": 24.544
+    },
+    {
+      "id": "v2-089",
+      "category": "workflow",
+      "prompt": "Quiz me on osmosis and plan seven days at two hours per day",
+      "expected": [
+        "quiz",
+        "plan"
+      ],
+      "actual": [
+        "quiz",
+        "plan"
+      ],
+      "passed": true,
+      "ms": 23.265
+    },
+    {
+      "id": "v2-090",
+      "category": "workflow",
+      "prompt": "Quiz me on enzymes and plan seven days at two hours per day",
+      "expected": [
+        "quiz",
+        "plan"
+      ],
+      "actual": [
+        "quiz",
+        "plan"
+      ],
+      "passed": true,
+      "ms": 22.579
+    },
+    {
+      "id": "v2-091",
+      "category": "workflow",
+      "prompt": "Quiz me on indexes and plan seven days at two hours per day",
+      "expected": [
+        "quiz",
+        "plan"
+      ],
+      "actual": [
+        "quiz",
+        "plan"
+      ],
+      "passed": true,
+      "ms": 24.092
+    },
+    {
+      "id": "v2-092",
+      "category": "workflow",
+      "prompt": "Quiz me on transactions and plan seven days at two hours per day",
+      "expected": [
+        "quiz",
+        "plan"
+      ],
+      "actual": [
+        "quiz",
+        "plan"
+      ],
+      "passed": true,
+      "ms": 25.706
+    },
+    {
+      "id": "v2-093",
+      "category": "workflow",
+      "prompt": "Quiz me on normalization and plan seven days at two hours per day",
+      "expected": [
+        "quiz",
+        "plan"
+      ],
+      "actual": [
+        "quiz",
+        "plan"
+      ],
+      "passed": true,
+      "ms": 33.053
+    },
+    {
+      "id": "v2-094",
+      "category": "workflow",
+      "prompt": "Quiz me on joins and plan seven days at two hours per day",
+      "expected": [
+        "quiz",
+        "plan"
+      ],
+      "actual": [
+        "quiz",
+        "plan"
+      ],
+      "passed": true,
+      "ms": 27.177
+    },
+    {
+      "id": "v2-095",
+      "category": "workflow",
+      "prompt": "Quiz me on deadlocks and plan seven days at two hours per day",
+      "expected": [
+        "quiz",
+        "plan"
+      ],
+      "actual": [
+        "quiz",
+        "plan"
+      ],
+      "passed": true,
+      "ms": 24.031
+    },
+    {
+      "id": "v2-096",
+      "category": "workflow",
+      "prompt": "Quiz me on stacks and plan seven days at two hours per day",
+      "expected": [
+        "quiz",
+        "plan"
+      ],
+      "actual": [
+        "quiz",
+        "plan"
+      ],
+      "passed": true,
+      "ms": 23.428
+    },
+    {
+      "id": "v2-097",
+      "category": "workflow",
+      "prompt": "Quiz me on queues and plan seven days at two hours per day",
+      "expected": [
+        "quiz",
+        "plan"
+      ],
+      "actual": [
+        "quiz",
+        "plan"
+      ],
+      "passed": true,
+      "ms": 16.719
+    },
+    {
+      "id": "v2-098",
+      "category": "workflow",
+      "prompt": "Quiz me on heaps and plan seven days at two hours per day",
+      "expected": [
+        "quiz",
+        "plan"
+      ],
+      "actual": [
+        "quiz",
+        "plan"
+      ],
+      "passed": true,
+      "ms": 17.382
+    },
+    {
+      "id": "v2-099",
+      "category": "workflow",
+      "prompt": "Quiz me on trees and plan seven days at two hours per day",
+      "expected": [
+        "quiz",
+        "plan"
+      ],
+      "actual": [
+        "quiz",
+        "plan"
+      ],
+      "passed": true,
+      "ms": 16.879
+    },
+    {
+      "id": "v2-100",
+      "category": "workflow",
+      "prompt": "Quiz me on graphs and plan seven days at two hours per day",
+      "expected": [
+        "quiz",
+        "plan"
+      ],
+      "actual": [
+        "quiz",
+        "plan"
+      ],
+      "passed": true,
+      "ms": 15.955
+    },
+    {
+      "id": "v2-101",
+      "category": "workflow",
+      "prompt": "Quiz me on precision and plan seven days at two hours per day",
+      "expected": [
+        "quiz",
+        "plan"
+      ],
+      "actual": [
+        "quiz",
+        "plan"
+      ],
+      "passed": true,
+      "ms": 16.248
+    },
+    {
+      "id": "v2-102",
+      "category": "workflow",
+      "prompt": "Quiz me on recall and plan seven days at two hours per day",
+      "expected": [
+        "quiz",
+        "plan"
+      ],
+      "actual": [
+        "quiz",
+        "plan"
+      ],
+      "passed": true,
+      "ms": 16.223
+    },
+    {
+      "id": "v2-103",
+      "category": "workflow",
+      "prompt": "Quiz me on regression and plan seven days at two hours per day",
+      "expected": [
+        "quiz",
+        "plan"
+      ],
+      "actual": [
+        "quiz",
+        "plan"
+      ],
+      "passed": true,
+      "ms": 16.7
+    },
+    {
+      "id": "v2-104",
+      "category": "workflow",
+      "prompt": "Quiz me on classification and plan seven days at two hours per day",
+      "expected": [
+        "quiz",
+        "plan"
+      ],
+      "actual": [
+        "quiz",
+        "plan"
+      ],
+      "passed": true,
+      "ms": 16.8
+    },
+    {
+      "id": "v2-105",
+      "category": "workflow",
+      "prompt": "Quiz me on clustering and plan seven days at two hours per day",
+      "expected": [
+        "quiz",
+        "plan"
+      ],
+      "actual": [
+        "quiz",
+        "plan"
+      ],
+      "passed": true,
+      "ms": 22.564
+    },
+    {
+      "id": "v2-106",
+      "category": "memory",
+      "prompt": "mitochondria \u2192 explain it",
+      "expected": "0",
+      "actual": "0",
+      "passed": true,
+      "ms": 12.81
+    },
+    {
+      "id": "v2-107",
+      "category": "memory",
+      "prompt": "ribosomes \u2192 explain it",
+      "expected": "1",
+      "actual": "1",
+      "passed": true,
+      "ms": 12.447
+    },
+    {
+      "id": "v2-108",
+      "category": "memory",
+      "prompt": "chloroplasts \u2192 explain it",
+      "expected": "2",
+      "actual": "2",
+      "passed": true,
+      "ms": 10.751
+    },
+    {
+      "id": "v2-109",
+      "category": "memory",
+      "prompt": "osmosis \u2192 explain it",
+      "expected": "3",
+      "actual": "3",
+      "passed": true,
+      "ms": 9.706
+    },
+    {
+      "id": "v2-110",
+      "category": "memory",
+      "prompt": "enzymes \u2192 explain it",
+      "expected": "4",
+      "actual": "4",
+      "passed": true,
+      "ms": 14.313
+    },
+    {
+      "id": "v2-111",
+      "category": "memory",
+      "prompt": "indexes \u2192 explain it",
+      "expected": "5",
+      "actual": "5",
+      "passed": true,
+      "ms": 8.496
+    },
+    {
+      "id": "v2-112",
+      "category": "memory",
+      "prompt": "transactions \u2192 explain it",
+      "expected": "6",
+      "actual": "6",
+      "passed": true,
+      "ms": 8.937
+    },
+    {
+      "id": "v2-113",
+      "category": "memory",
+      "prompt": "normalization \u2192 explain it",
+      "expected": "7",
+      "actual": "7",
+      "passed": true,
+      "ms": 9.355
+    },
+    {
+      "id": "v2-114",
+      "category": "memory",
+      "prompt": "joins \u2192 explain it",
+      "expected": "8",
+      "actual": "8",
+      "passed": true,
+      "ms": 7.596
+    },
+    {
+      "id": "v2-115",
+      "category": "memory",
+      "prompt": "deadlocks \u2192 explain it",
+      "expected": "9",
+      "actual": "9",
+      "passed": true,
+      "ms": 9.28
+    },
+    {
+      "id": "v2-116",
+      "category": "ranking",
+      "prompt": "Machine learning course \u20b9500 in 10 days",
+      "expected": null,
+      "actual": null,
+      "passed": true,
+      "ms": 0.186
+    },
+    {
+      "id": "v2-117",
+      "category": "ranking",
+      "prompt": "Machine learning course \u20b9500 in 24 days",
+      "expected": null,
+      "actual": null,
+      "passed": true,
+      "ms": 0.098
+    },
+    {
+      "id": "v2-118",
+      "category": "ranking",
+      "prompt": "Machine learning course \u20b9500 in 30 days",
+      "expected": null,
+      "actual": null,
+      "passed": true,
+      "ms": 0.085
+    },
+    {
+      "id": "v2-119",
+      "category": "ranking",
+      "prompt": "Machine learning course \u20b9849 in 10 days",
+      "expected": null,
+      "actual": null,
+      "passed": true,
+      "ms": 0.081
+    },
+    {
+      "id": "v2-120",
+      "category": "ranking",
+      "prompt": "Machine learning course \u20b9849 in 24 days",
+      "expected": null,
+      "actual": null,
+      "passed": true,
+      "ms": 0.08
+    },
+    {
+      "id": "v2-121",
+      "category": "ranking",
+      "prompt": "Machine learning course \u20b9849 in 30 days",
+      "expected": "Machine learning foundations",
+      "actual": "Machine learning foundations",
+      "passed": true,
+      "ms": 0.086
+    },
+    {
+      "id": "v2-122",
+      "category": "ranking",
+      "prompt": "Machine learning course \u20b91100 in 10 days",
+      "expected": null,
+      "actual": null,
+      "passed": true,
+      "ms": 0.084
+    },
+    {
+      "id": "v2-123",
+      "category": "ranking",
+      "prompt": "Machine learning course \u20b91100 in 24 days",
+      "expected": null,
+      "actual": null,
+      "passed": true,
+      "ms": 0.078
+    },
+    {
+      "id": "v2-124",
+      "category": "ranking",
+      "prompt": "Machine learning course \u20b91100 in 30 days",
+      "expected": "Machine learning foundations",
+      "actual": "Machine learning foundations",
+      "passed": true,
+      "ms": 0.085
+    },
+    {
+      "id": "v2-125",
+      "category": "ranking",
+      "prompt": "Machine learning course \u20b91200 in 10 days",
+      "expected": null,
+      "actual": null,
+      "passed": true,
+      "ms": 0.08
+    },
+    {
+      "id": "v2-126",
+      "category": "ranking",
+      "prompt": "Machine learning course \u20b91200 in 24 days",
+      "expected": "Machine learning lab",
+      "actual": "Machine learning lab",
+      "passed": true,
+      "ms": 0.082
+    },
+    {
+      "id": "v2-127",
+      "category": "ranking",
+      "prompt": "Machine learning course \u20b91200 in 30 days",
+      "expected": "Machine learning foundations",
+      "actual": "Machine learning foundations",
+      "passed": true,
+      "ms": 0.083
+    },
+    {
+      "id": "v2-128",
+      "category": "ranking",
+      "prompt": "Machine learning course \u20b91500 in 10 days",
+      "expected": null,
+      "actual": null,
+      "passed": true,
+      "ms": 0.095
+    },
+    {
+      "id": "v2-129",
+      "category": "ranking",
+      "prompt": "Machine learning course \u20b91500 in 24 days",
+      "expected": "Machine learning lab",
+      "actual": "Machine learning lab",
+      "passed": true,
+      "ms": 0.081
+    },
+    {
+      "id": "v2-130",
+      "category": "ranking",
+      "prompt": "Machine learning course \u20b91500 in 30 days",
+      "expected": "Machine learning foundations",
+      "actual": "Machine learning foundations",
+      "passed": true,
+      "ms": 0.082
+    },
+    {
+      "id": "v2-131",
+      "category": "constraints",
+      "prompt": "1 days, first day off",
+      "expected": 60,
+      "actual": 60,
+      "passed": true,
+      "ms": 0.019
+    },
+    {
+      "id": "v2-132",
+      "category": "constraints",
+      "prompt": "2 days, first day off",
+      "expected": 120,
+      "actual": 120,
+      "passed": true,
+      "ms": 0.01
+    },
+    {
+      "id": "v2-133",
+      "category": "constraints",
+      "prompt": "3 days, first day off",
+      "expected": 180,
+      "actual": 180,
+      "passed": true,
+      "ms": 0.01
+    },
+    {
+      "id": "v2-134",
+      "category": "constraints",
+      "prompt": "4 days, first day off",
+      "expected": 240,
+      "actual": 240,
+      "passed": true,
+      "ms": 0.012
+    },
+    {
+      "id": "v2-135",
+      "category": "constraints",
+      "prompt": "5 days, first day off",
+      "expected": 300,
+      "actual": 300,
+      "passed": true,
+      "ms": 0.014
+    },
+    {
+      "id": "v2-136",
+      "category": "constraints",
+      "prompt": "6 days, first day off",
+      "expected": 360,
+      "actual": 360,
+      "passed": true,
+      "ms": 0.016
+    },
+    {
+      "id": "v2-137",
+      "category": "constraints",
+      "prompt": "7 days, first day off",
+      "expected": 420,
+      "actual": 420,
+      "passed": true,
+      "ms": 0.018
+    },
+    {
+      "id": "v2-138",
+      "category": "constraints",
+      "prompt": "8 days, first day off",
+      "expected": 480,
+      "actual": 480,
+      "passed": true,
+      "ms": 0.02
+    },
+    {
+      "id": "v2-139",
+      "category": "constraints",
+      "prompt": "9 days, first day off",
+      "expected": 540,
+      "actual": 540,
+      "passed": true,
+      "ms": 0.023
+    },
+    {
+      "id": "v2-140",
+      "category": "constraints",
+      "prompt": "10 days, first day off",
+      "expected": 600,
+      "actual": 600,
+      "passed": true,
+      "ms": 0.025
+    },
+    {
+      "id": "v2-141",
+      "category": "router timeout",
+      "prompt": "Make flashcards about mitochondria",
+      "expected": "deck",
+      "actual": "deck",
+      "passed": true,
+      "ms": 11.566
+    },
+    {
+      "id": "v2-142",
+      "category": "router timeout",
+      "prompt": "Make flashcards about ribosomes",
+      "expected": "deck",
+      "actual": "deck",
+      "passed": true,
+      "ms": 15.473
+    },
+    {
+      "id": "v2-143",
+      "category": "router timeout",
+      "prompt": "Make flashcards about chloroplasts",
+      "expected": "deck",
+      "actual": "deck",
+      "passed": true,
+      "ms": 12.43
+    },
+    {
+      "id": "v2-144",
+      "category": "router timeout",
+      "prompt": "Make flashcards about osmosis",
+      "expected": "deck",
+      "actual": "deck",
+      "passed": true,
+      "ms": 12.306
+    },
+    {
+      "id": "v2-145",
+      "category": "router timeout",
+      "prompt": "Make flashcards about enzymes",
+      "expected": "deck",
+      "actual": "deck",
+      "passed": true,
+      "ms": 14.655
+    },
+    {
+      "id": "v2-146",
+      "category": "router timeout",
+      "prompt": "Make flashcards about indexes",
+      "expected": "deck",
+      "actual": "deck",
+      "passed": true,
+      "ms": 15.431
+    },
+    {
+      "id": "v2-147",
+      "category": "router timeout",
+      "prompt": "Make flashcards about transactions",
+      "expected": "deck",
+      "actual": "deck",
+      "passed": true,
+      "ms": 22.356
+    },
+    {
+      "id": "v2-148",
+      "category": "router timeout",
+      "prompt": "Make flashcards about normalization",
+      "expected": "deck",
+      "actual": "deck",
+      "passed": true,
+      "ms": 14.803
+    },
+    {
+      "id": "v2-149",
+      "category": "router timeout",
+      "prompt": "Make flashcards about joins",
+      "expected": "deck",
+      "actual": "deck",
+      "passed": true,
+      "ms": 15.19
+    },
+    {
+      "id": "v2-150",
+      "category": "router timeout",
+      "prompt": "Make flashcards about deadlocks",
+      "expected": "deck",
+      "actual": "deck",
+      "passed": true,
+      "ms": 15.152
+    }
+  ]
+}

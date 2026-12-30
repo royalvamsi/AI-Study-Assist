@@ -18,3 +18,15 @@ dist/
 # OS files
 .DS_Store
 Thumbs.db
+
+*.db*
+test-results/
+.pytest_cache/
+
+.ruff_cache/
+
+.env.*
+!.env.example
+*.pem
+*.key
+.private/

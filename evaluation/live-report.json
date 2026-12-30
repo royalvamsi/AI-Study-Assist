@@ -1,0 +1,73 @@
+{
+  "scope": "Synthetic free-tier checks, no user documents",
+  "cases": [
+    {
+      "task": "When does Lake Aster freeze?",
+      "passed": true,
+      "model": "openai/gpt-oss-20b",
+      "duration_ms": 2376,
+      "usage": {
+        "requests": 2,
+        "reported": 2,
+        "input": 595,
+        "output": 187
+      }
+    },
+    {
+      "task": "Create a quiz about Lake Aster",
+      "passed": true,
+      "model": "openai/gpt-oss-20b",
+      "duration_ms": 1496,
+      "usage": {
+        "requests": 2,
+        "reported": 2,
+        "input": 599,
+        "output": 451
+      }
+    },
+    {
+      "task": "Find a beginner machine learning course under 1500 in 30 days",
+      "passed": true,
+      "model": "openai/gpt-oss-20b",
+      "duration_ms": 509,
+      "usage": {
+        "requests": 1,
+        "reported": 1,
+        "input": 346,
+        "output": 132
+      }
+    },
+    {
+      "task": "What is the population of Mars?",
+      "passed": true,
+      "model": "openai/gpt-oss-20b",
+      "duration_ms": 727,
+      "usage": {
+        "requests": 1,
+        "reported": 1,
+        "input": 339,
+        "output": 67
+      }
+    },
+    {
+      "task": "Rubric assessment",
+      "passed": true,
+      "expected": true,
+      "score": 1.0,
+      "usage": {
+        "input": 200,
+        "output": 305
+      }
+    },
+    {
+      "task": "Rubric assessment",
+      "passed": true,
+      "expected": false,
+      "score": 0.0,
+      "usage": {
+        "input": 193,
+        "output": 231
+      }
+    }
+  ]
+}
