@@ -200,7 +200,11 @@ function Workspace({
     view({ ...r, chunks: r.chunks?.filter((c: any) => !n || c.page === n) });
   }
   async function run(question: string, action = mode, saved?: any) {
-    if (!question.trim() || abort.current) return;
+    if (!question.trim()) return;
+    if (abort.current) {
+      fail("Wait for the current answer to finish or stop it in Ask Milo.");
+      return;
+    }
     go(1);
     if (saved) {
       chat(saved.thread);
@@ -247,9 +251,12 @@ function Workspace({
     } catch (e) {
       fail(c.signal.aborted ? "Stopped generation" : String(e));
     } finally {
-      abort.current = null;
-      await refresh();
-      update(undefined);
+      try {
+        await refresh();
+      } finally {
+        abort.current = null;
+        update(undefined);
+      }
     }
   }
   const composer = (
@@ -715,7 +722,12 @@ function Workspace({
                       )}
                     </div>
                   )}
-                  <button className="primary">
+                  {pending && (
+                    <p role="status">
+                      Waiting for Milo to finish your current request…
+                    </p>
+                  )}
+                  <button className="primary" disabled={!!pending}>
                     Create {["", "", "", "quiz", "flashcards", "plan"][page]}
                   </button>
                 </form>
