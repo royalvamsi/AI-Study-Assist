@@ -1,21 +1,61 @@
 # AI Study Assist · Milo
 
-Turn course notes into cited answers, practice sessions and revision plans. Compare study resources under time and budget constraints.
-[Open the live demo](https://ai-study-assist-royalvamsi.onrender.com/) · [Check service status](https://ai-study-assist-royalvamsi.onrender.com/api/status) · [Release checklist](docs/upgrade-plan.md)
+[![Verify](https://github.com/royalvamsi/AI-Study-Assist/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/royalvamsi/AI-Study-Assist/actions/workflows/verify.yml) [![License MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-## Try Milo
+Milo turns course material into answers you can trace to the original page, quizzes you can practice with, and revision plans that fit your schedule. It also compares study resources against your budget and available time.
 
-1. Create an account with an email and a password of at least ten characters.
-2. Upload a sample chapter in **Library**. Once it shows **Ready**, select it and ask a question.
-3. Follow a citation back to the source, then generate a quiz to test your understanding.
+**[Try the live demo](https://ai-study-assist-royalvamsi.onrender.com/)** · [Tech stack](#tech-stack) · [Architecture](#architecture) · [Quick start](#quick-start) · [Testing](#testing) · [Deployment](#deployment) · [Documentation](#documentation)
 
-Use sample material in the hosted demo. When Groq is enabled, prompts and selected passages go to Groq. For private study, run locally with `GROQ_API_KEY` unset.
+## Tech stack
+
+| Layer | Technologies | Role |
+| --- | --- | --- |
+| Web | React 19, TypeScript, Vite, KaTeX | Study workspace, streamed answers and math rendering |
+| API | Python 3.13, FastAPI, Uvicorn | Sessions, uploads, JSON endpoints and Server-Sent Events (SSE) |
+| Document processing | pypdf, python-docx, python-pptx, Tesseract, Poppler | Text extraction, OCR and source locations |
+| Retrieval and generation | BM25, optional hybrid search and Groq | Rank passages, build context and generate answers |
+| Persistence | SQLAlchemy, Alembic, SQLite or PostgreSQL | Accounts, study history and the ingestion queue |
+| Shared services | Redis, optional S3-compatible storage | Production rate limits, worker heartbeat and temporary uploads |
+| Delivery | Docker Compose, Nginx, Render, GitHub Actions | Local integration stack, hosting and CI |
+| Testing | pytest, Vitest, Playwright | API, streaming client and browser journeys |
+
+## Architecture
+
+```mermaid
+flowchart TD
+    UI["React study workspace"] -->|Upload or ask| API["FastAPI"]
+    API -->|Queue upload| DB[("SQLite or PostgreSQL")]
+    DB -->|Claim job| Worker["Ingestion worker"]
+    Worker -->|Save passages and source locations| DB
+    API -->|Run study task| Study["Study tools"]
+    DB -->|Selected documents for this account| Search["BM25 or hybrid retrieval"]
+    Study -->|Find evidence| Search
+    Search --> Answer["Compose answer with citations"]
+    Answer -.->|Optional generation| Groq["Groq"]
+    Groq -.->|Generated text| Answer
+    Answer -->|Stream via FastAPI and SSE| UI
+    API -.->|Production quotas| Redis[("Redis")]
+    Worker -.->|Heartbeat| Redis
+```
+
+**From upload to citation**
+
+1. **Ingest.** Upload a PDF, DOCX, PPTX, text file, Markdown file or image. The worker extracts text, runs OCR when needed and saves overlapping passages with source references.
+2. **Retrieve.** Select a ready document and ask a question. Milo ranks passages from the selected documents owned by your account. The default BM25 search runs without a model key.
+3. **Verify.** Open a citation to inspect the extracted page or slide. Reference checks can flag invalid links and unmatched numbers, but they cannot establish that a claim follows from the source.
+4. **Practice.** Generate quizzes and flashcards, review feedback and plan revision. Use resource comparison to weigh cost and study time.
+
+Compose runs the worker separately. The Render service bundles it with the API. See [system design](docs/architecture.md) and [retrieval details](docs/rag-pipeline.md).
+
+## Product tour
+
+Create an account with an email and a password of at least ten characters. Upload a sample chapter in **Library**. Once it shows **Ready**, select it and ask a question such as “What are the three main ideas in this chapter?”
 
 ![Milo workspace in Chrome](docs/home-1440.png)
 
 [Mobile welcome](docs/welcome.png) · [Mobile dashboard](docs/home-390.png) · [Resource comparison](docs/compare.png)
 
-## Run locally
+## Quick start
 
 ### Docker Compose
 
@@ -49,9 +89,20 @@ npm.cmd run preview -- --host 127.0.0.1
 
 Open the printed URL, normally http://127.0.0.1:4173. Use npm run dev for hot reload. The UI proxies /api to port 8000. On Linux use venv/bin/python and npm. API documentation is at http://127.0.0.1:8000/docs.
 
-Local mode extracts passages with BM25, makes sentence-based exercises and runs a deterministic planner. A root .env file can enable Groq with GROQ_API_KEY and GROQ_MODEL. Restart the API after changing it. Groq receives relevant prompts and selected passages. Only enable it for documents you have permission to share. Install Tesseract for images and Poppler for scanned PDFs. Put both on PATH or use TESSERACT_PATH for the Tesseract executable. Windows also checks the standard Program Files installation. Set STUDY_OCR_TEST=1 to include scan upload and citation navigation in the browser suite. Optional semantic search needs the extra requirements described in [RAG](docs/rag-pipeline.md).
+## Configuration
 
-## Validate
+Set local variables in a root `.env` file and restart the API after changes. See [the example configuration](.env.example). Keep credentials out of Git and browser code.
+
+| Capability | Setup |
+| --- | --- |
+| Local study | Leave `GROQ_API_KEY` unset for passage extraction, sentence-based exercises and deterministic planning. |
+| Model generation | Set `GROQ_API_KEY` and optionally `GROQ_MODEL`. Groq may receive prompts, selected passages, prior messages and learning preferences. |
+| OCR outside Docker | Install Tesseract for images and Poppler for scanned PDFs. Add both to PATH or set `TESSERACT_PATH` for Tesseract. |
+| Hybrid retrieval | Install [semantic dependencies](backend/requirements-semantic.txt), allow model downloads and set `HYBRID=1`. This optional path has not been performance-tested. |
+
+## Testing
+
+Run from the repository root after installing the Python and frontend dependencies. Set `STUDY_OCR_TEST=1` to include scan upload and citation navigation.
 
 ```powershell
 ./venv/Scripts/python -m pytest backend/tests -q
@@ -72,7 +123,7 @@ The browser runner uses installed Chrome when BROWSER_CHANNEL is chrome. For Pla
 
 Run the checks above against the commit you intend to merge. The browser suite exercises user journeys separately from the backend and streaming parser tests. The [150 offline cases](evaluation/report.json) check deterministic components. They do not establish real model accuracy. See [experiments](docs/experiments.md) and [failure analysis](docs/failure-analysis.md).
 
-## Render deployment
+## Deployment
 
 The [Render Blueprint](render.yaml) defines a Docker web service and a Redis-compatible cache. Supply a PostgreSQL `DATABASE_URL` and the requested `GROQ_API_KEY` through Render. The [startup script](backend/hosted.py) runs Alembic migrations before serving the frontend and API together with a bundled worker.
 
@@ -85,16 +136,31 @@ The Blueprint sets `autoDeployTrigger: off`. For services using that setting, de
 
 If the demo returns 502, retry after a minute. If it persists, record the request ID and time, then check Render’s deployment and runtime logs for startup or migration errors.
 
-## Deployment checks
+### Operational checks
 
 Read [the operations guide](docs/operations.md) for Alembic migrations, external workers, Redis, tracing, private upload storage, catalog snapshots and live tests. The [release probe](evaluation/release.json) uses six local clients and a separate small retrieval corpus. It excludes Groq and external services.
 
 Live Groq passed six synthetic checks for citation, quiz generation, resource routing, abstention and rubric assessment. See [live report](evaluation/live-report.json). No personal study documents were used.
 
-## Engineering notes
+## Security and data retention
 
-[Architecture](docs/architecture.md) · [Agent design](docs/agent-design.md) · [Design system](docs/design-system.md) · [Security](docs/security.md) · [Deployment](docs/deployment.md) · [Evaluation](docs/evaluation.md) · [Interview walkthrough](docs/interview-demo.md)
+Use sample material on the hosted demo. Deleting an upload leaves saved answers and practice history in the account. Registration has no email verification or password recovery. Review the [trust boundaries](docs/security.md) and [release checklist](docs/upgrade-plan.md) before accepting public uploads.
 
-MIT license. The v2 API uses JSON and a single SSE endpoint. Clients using the old /ask, /ask-stream or /agent endpoints must migrate to /api/run. Existing Chroma files are left untouched. Re-upload the original documents to the correct account.
+## Documentation
 
-See the [HTTPS deployment runbook](docs/deployment.md) and [course buying experiment](docs/checkout.md).
+| Area | Start here |
+| --- | --- |
+| Frontend | [Workspace entry point](frontend/src/main.tsx) · [Design system](docs/design-system.md) · [Frontend guide](frontend/README.md) |
+| Backend | [API routes](backend/main.py) · [Agent design](docs/agent-design.md) · [Retrieval](docs/rag-pipeline.md) |
+| Evaluation | [Methodology](docs/evaluation.md) · [Experiments](docs/experiments.md) · [Failure analysis](docs/failure-analysis.md) · [Course comparison](docs/checkout.md) |
+| Infrastructure | [HTTPS deployment](docs/deployment.md) · [Operations](docs/operations.md) · [CI workflow](.github/workflows/verify.yml) |
+
+**Migrating from v1** — Update clients using `/ask`, `/ask-stream` or `/agent` to use `POST /api/run` for streamed responses. Existing Chroma files remain untouched. Re-upload original documents to the intended account.
+
+## Contributing
+
+Create a feature branch, run the [test suite](#testing) and open a pull request against `main`. Include the behavior changed, verification steps and any migration or configuration requirements.
+
+## License
+
+Released under the [MIT License](LICENSE).
