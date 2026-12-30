@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 340">
+<style>#thinking:target~g #face rect{height:12px;transform:translateY(10px)}#reading:target~g #face rect{transform:translateY(8px)}#happy:target~g #face rect{height:9px;transform:translateY(13px)}@media(prefers-reduced-motion:no-preference){#face rect{transform-origin:center;animation:blink 6s infinite}@keyframes blink{0%,95%,100%{transform:scaleY(1)}97%{transform:scaleY(.12)}}}</style><g id="thinking"/><g id="reading"/><g id="happy"/><defs>
+<radialGradient id="shell" cx=".4" cy=".24" r=".78"><stop stop-color="white"/><stop offset=".52" stop-color="#eafffc"/><stop offset=".79" stop-color="#96ece0"/><stop offset=".95" stop-color="#47b6ad"/><stop offset="1" stop-color="#c6fff4"/></radialGradient>
+<radialGradient id="glass" cx=".46" cy=".19" r=".79"><stop stop-color="#32736f"/><stop offset=".54" stop-color="#073c40"/><stop offset=".89" stop-color="#022528"/><stop offset="1" stop-color="#17726e"/></radialGradient>
+<linearGradient id="shine" x2="0" y2="1"><stop stop-color="#fff" stop-opacity=".52"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<filter id="h" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="7"/></filter>
+<path id="star" d="M0 -22Q2 -3 18 0Q2 3 0 22Q-2 3 -18 0Q-2 -3 0 -22"/>
+<g id="face"><rect x="144" y="144" width="19" height="35" rx="10"/><rect x="237" y="144" width="19" height="35" rx="10"/><path d="M184 183Q200 203 216 183" fill="none" stroke="#bcfff5" stroke-width="7" stroke-linecap="round"/></g>
+</defs>
+<ellipse cx="200" cy="307" rx="79" ry="9" fill="#127d73" opacity=".22" filter="url(#h)"/>
+<use href="#star" transform="translate(52 77)" fill="#fff"/><use href="#star" transform="translate(346 104) scale(.72)" fill="#24c79b"/><use href="#star" transform="translate(305 271) scale(.6)" fill="#fff"/>
+<g transform="rotate(-7 200 175)">
+<path fill="url(#shell)" d="M87 119Q95 24 122 43L151 68Q197 56 249 68L278 43Q304 24 313 119Q352 272 200 275Q48 272 87 119Z"/>
+<path fill="#20887f" d="M99 165Q98 94 200 94Q302 94 301 165T200 244Q97 244 99 165"/>
+<rect x="102" y="97" width="196" height="143" rx="63" fill="url(#glass)"/>
+<path d="M112 154Q119 95 217 104Q270 106 282 137Q197 114 112 170" fill="url(#shine)" opacity=".65"/>
+<use href="#face" fill="#61ffeb" filter="url(#h)"/><use href="#face" fill="#dcfff8"/>
+<g fill="url(#shell)"><ellipse cx="51" cy="197" rx="22" ry="49" transform="rotate(20 51 197)"/><ellipse cx="351" cy="162" rx="22" ry="49" transform="rotate(33 351 162)"/></g>
+<path d="M114 89Q164 55 246 76" fill="none" stroke="white" stroke-width="5" stroke-linecap="round" opacity=".8"/></g></svg>

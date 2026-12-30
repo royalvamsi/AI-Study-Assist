@@ -1,440 +1,376 @@
-import os
-import shutil
-import uuid
 import json
+import os
+import secrets
 import time
-from typing import Optional, List
-from fastapi import FastAPI, UploadFile, File, Form, HTTPException
-from fastapi.responses import StreamingResponse
-from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from pathlib import Path
+from typing import Annotated, Literal
 
-from rag import ingest_document, retrieve, retrieve_detailed, get_stats, get_documents, delete_document
-from llm import ask_llm, get_groq_client, SYSTEM_PROMPT
-from agent import route_agent
-from cache import get_cached_answer, set_cached_answer, clear_cache, cache_stats
+from fastapi import (
+    BackgroundTasks,
+    Depends,
+    FastAPI,
+    HTTPException,
+    Request,
+    Response,
+    UploadFile,
+)
+from fastapi.responses import JSONResponse, StreamingResponse
+from pydantic import BaseModel, Field
+from sqlalchemy import delete, text
+
+from catalog import compare_catalog, read_catalog
 from guardrails import check_input_guardrails
-from observability import record_query, get_metrics
+from jobs import check_format, enqueue, process
+from runs import execute as execute_run
+from runtime import Goal
+from storage import (
+    auth,
+    check_generation,
+    db,
+    digest,
+    get,
+    items,
+    jobs,
+    login,
+    put,
+    records,
+    remove,
+    sessions,
+    shared,
+    throttle,
+    users,
+)
+from study import Criteria
+from telemetry import instrument
 
+production = os.getenv("PRODUCTION") == "1"
+if production:
+    if shared is None or os.getenv("COOKIE_SECURE") != "1":
+        raise RuntimeError("Production requires Redis and secure cookies.")
+    if os.getenv("WORKER_MODE") != "bundled" or os.getenv("CATALOG_PATH"):
+        read_catalog(os.environ["CATALOG_PATH"])
 app = FastAPI(
-    title="AI Study Assistant API",
-    description="RAG-powered document question answering and study tool router",
-    version="1.0.0"
+    title="AI Study Assist",
+    version="2.0",
+    openapi_url=None if production else "/openapi.json",
 )
+User = Annotated[str, Depends(auth)]
+app.post("/api/login")(login)
 
-# Global tracker for most recently uploaded document ID
-current_doc_id: Optional[str] = None
 
-# Enable CORS for Vite frontend
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+@app.middleware("http")
+async def boundary(request: Request, call_next):
+    if request.method != "GET" and request.headers.get("x-study") != "1":
+        return JSONResponse({"detail": "Unsupported request"}, 403)
+    length = request.headers.get("content-length", "0")
+    if not length.isdecimal() or len(length) > 12:
+        return JSONResponse({"detail": "Invalid request size."}, 400)
+    if int(length) > 11000000:
+        return JSONResponse({"detail": "Maximum size is 10 MB."}, 413)
+    response = await call_next(request)
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
 
-DOCUMENTS_DIR = os.path.join(os.path.dirname(__file__), "documents")
-os.makedirs(DOCUMENTS_DIR, exist_ok=True)
 
-ALLOWED_EXTENSIONS = {".pdf", ".docx", ".pptx", ".txt", ".md"}
+@app.get("/api/health")
+def health():
+    return {"status": "online"}
 
-class AgentRequest(BaseModel):
-    action: str
-    payload: str
-    num_questions: Optional[int] = 3
-    doc_id: Optional[str] = None
-    difficulty: Optional[str] = "medium"
-    timeframe: Optional[str] = "1 week"
 
-@app.get("/")
-async def root():
-    return {
-        "status": "online",
-        "service": "AI Study Assistant Backend",
-        "endpoints": ["/upload", "/ask", "/ask-stream", "/agent", "/stats", "/health", "/documents"]
-    }
+@app.get("/api/status")
+def status():
+    """Public uptime probe. Keep operational details and user data private."""
+    try:
+        ready()
+        if production:
+            if not shared.exists("study:worker"):
+                raise RuntimeError("Worker heartbeat expired")
+            with db.connect() as con:
+                if con.scalar(
+                    text(
+                        "select 1 from ingestion_jobs j join records r on r.id=j.id "
+                        "where r.created < :cutoff limit 1"
+                    ),
+                    {"cutoff": time.time() - 1800},
+                ):
+                    raise RuntimeError("Queue stalled")
+    except Exception:
+        return JSONResponse({"status": "degraded"}, 503)
+    return {"status": "ok"}
 
-@app.get("/health")
-async def health():
-    stats = get_stats()
-    has_groq = bool(os.getenv("GROQ_API_KEY", "").strip())
-    return {
-        "status": "healthy",
-        "vector_store": stats,
-        "groq_configured": has_groq,
-        "current_doc_id": current_doc_id
-    }
 
-@app.get("/stats")
-async def stats():
-    return get_stats()
+@app.get("/api/ready")
+def ready():
+    with db.connect() as con:
+        con.execute(text("select 1 from ingestion_jobs limit 1"))
+    if shared is not None:
+        shared.ping()
+    return {"storage": "online", "generation": bool(os.getenv("GROQ_API_KEY"))}
 
-def resolve_target_doc_id(doc_id: Optional[str]) -> Optional[str]:
-    """
-    Resolves the target document ID.
-    - 'all' or '' -> None (search all documents)
-    - specific doc_id -> scopes retrieval to that document
-    - None -> defaults to current_doc_id (or latest uploaded document if available)
-    """
-    global current_doc_id
-    if doc_id == "all" or doc_id == "":
-        return None
-    if doc_id is not None:
-        return doc_id
-    if current_doc_id is None:
-        docs = get_documents()
-        if docs:
-            current_doc_id = docs[-1]["doc_id"]
-    return current_doc_id
 
-@app.get("/documents")
-async def list_documents():
-    """Returns list of uploaded documents and the active default document ID."""
-    global current_doc_id
-    docs = get_documents()
-    if not current_doc_id and docs:
-        current_doc_id = docs[-1]["doc_id"]
-    return {
-        "documents": docs,
-        "current_doc_id": current_doc_id
-    }
-
-@app.post("/upload")
-async def upload_document(file: UploadFile = File(...)):
-    """Upload and process a study document (.pdf, .docx, .pptx, .txt, .md) into vector chunks."""
-    global current_doc_id
-    ext = os.path.splitext(file.filename)[1].lower()
-    if ext not in ALLOWED_EXTENSIONS:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Unsupported file format '{ext}'. Allowed formats: {', '.join(sorted(ALLOWED_EXTENSIONS))}"
+@app.post("/api/logout")
+def logout(request: Request, response: Response, user: User):
+    with db.begin() as con:
+        con.execute(
+            delete(sessions).where(sessions.c.token == digest(request.cookies["sid"]))
         )
-    
-    doc_id = str(uuid.uuid4())[:8]
-    sanitized_filename = f"{doc_id}_{file.filename}"
-    file_path = os.path.join(DOCUMENTS_DIR, sanitized_filename)
+    response.delete_cookie("sid")
+    return {}
 
-    try:
-        with open(file_path, "wb") as buffer:
-            shutil.copyfileobj(file.file, buffer)
-        
-        num_chunks, used_ocr = ingest_document(file_path, doc_id=doc_id, filename=file.filename)
-        current_doc_id = doc_id
-        clear_cache()  # Invalidate cache when new documents are ingested
-        
-        msg = f"Successfully indexed {num_chunks} chunks from '{file.filename}'"
-        if used_ocr:
-            msg += " (Indexed via OCR — scanned document detected)"
 
-        return {
-            "success": True,
-            "filename": file.filename,
-            "doc_id": doc_id,
-            "chunks_ingested": num_chunks,
-            "used_ocr": used_ocr,
-            "message": msg
-        }
-    except Exception as e:
-        if os.path.exists(file_path):
-            os.remove(file_path)
-        raise HTTPException(status_code=500, detail=f"Failed to process document: {str(e)}")
+@app.delete("/api/account")
+def erase(user: User, response: Response):
+    response.delete_cookie("sid")
+    with db.begin() as con:
+        check_generation(con, user)
+        for table in (sessions, jobs, records):
+            con.execute(delete(table).where(table.c.owner == user))
+        con.execute(delete(users).where(users.c.email == user))
+    return {}
 
-@app.post("/upload-batch")
-async def upload_batch(files: List[UploadFile] = File(...)):
-    """Upload and process multiple study documents (.pdf, .docx, .pptx, .txt, .md) concurrently."""
-    global current_doc_id
-    results = []
-    total_chunks = 0
 
-    for file in files:
-        ext = os.path.splitext(file.filename)[1].lower()
-        if ext not in ALLOWED_EXTENSIONS:
-            results.append({
-                "filename": file.filename,
-                "success": False,
-                "error": f"Unsupported format '{ext}'. Allowed: {', '.join(sorted(ALLOWED_EXTENSIONS))}"
-            })
-            continue
+def public(row):
+    if row["kind"] == "quiz":
+        row["questions"] = [
+            dict(front=q["front"], options=q["options"]) for q in row["questions"]
+        ]
+    return row
 
-        doc_id = str(uuid.uuid4())[:8]
-        sanitized_filename = f"{doc_id}_{file.filename}"
-        file_path = os.path.join(DOCUMENTS_DIR, sanitized_filename)
 
-        try:
-            with open(file_path, "wb") as buffer:
-                shutil.copyfileobj(file.file, buffer)
-            
-            num_chunks, used_ocr = ingest_document(file_path, doc_id=doc_id, filename=file.filename)
-            current_doc_id = doc_id
-            total_chunks += num_chunks
-            results.append({
-                "filename": file.filename,
-                "doc_id": doc_id,
-                "success": True,
-                "chunks_ingested": num_chunks,
-                "used_ocr": used_ocr
-            })
-        except Exception as e:
-            if os.path.exists(file_path):
-                os.remove(file_path)
-            results.append({
-                "filename": file.filename,
-                "success": False,
-                "error": str(e)
-            })
+@app.get("/api/state")
+def state(user: User):
+    rows = items(user)
+    for row in rows:
+        if row["kind"] == "document":
+            row["count"] = len(row.pop("chunks", []))
+    return dict(
+        email=user, live=bool(os.getenv("GROQ_API_KEY")), rows=list(map(public, rows))
+    )
 
-    clear_cache()
-    return {
-        "success": any(r.get("success") for r in results),
-        "total_files": len(files),
-        "total_chunks": total_chunks,
-        "results": results,
-        "current_doc_id": current_doc_id
-    }
 
-@app.delete("/documents/{doc_id}")
-async def delete_doc(doc_id: str):
-    """Delete an uploaded document and its vector chunks from the database."""
-    global current_doc_id
-    result = delete_document(doc_id)
-    clear_cache()
+@app.get("/api/export")
+def export(user: User):
+    return list(map(public, items(user)))
 
-    # Update current_doc_id if the deleted document was active
-    if current_doc_id == doc_id:
-        remaining = get_documents()
-        current_doc_id = remaining[-1]["doc_id"] if remaining else None
 
-    return {
-        **result,
-        "current_doc_id": current_doc_id
-    }
+@app.get("/api/document/{id}")
+def preview(id: str, user: User):
+    return get(user, id, "document")
 
-@app.post("/ask")
-async def ask_question(
-    question: str = Form(...),
-    top_k: int = Form(4),
-    doc_id: Optional[str] = Form(None),
-    history: Optional[str] = Form(None)
-):
-    """Semantic retrieval and grounded LLM answer generation with conversation memory, confidence score, document scoping, and telemetry."""
-    t0 = time.perf_counter()
-    q = question.strip()
-    if not q:
-        raise HTTPException(status_code=400, detail="Question cannot be empty.")
-    
-    target_doc_id = resolve_target_doc_id(doc_id)
-    
-    # Input Guardrail Verification
-    guard_result = check_input_guardrails(q)
-    if not guard_result["safe"]:
-        latency_ms = (time.perf_counter() - t0) * 1000
-        record_query(endpoint="/ask", latency_ms=latency_ms, blocked=True, doc_id=target_doc_id)
-        return {
-            "question": q,
-            "answer": guard_result["reason"],
-            "blocked": True,
-            "sources": [],
-            "chunks_found": 0,
-            "cached": False,
-            "doc_id": target_doc_id,
-            "confidence": "low",
-            "confidence_score": 0.0
-        }
-    
-    # Parse conversation history if provided
-    parsed_history = []
-    if history:
-        try:
-            parsed_history = json.loads(history)
-            if not isinstance(parsed_history, list):
-                parsed_history = []
-        except Exception:
-            parsed_history = []
 
-    # Check cache first (only if no multi-turn history)
-    if not parsed_history:
-        cached = get_cached_answer(q, doc_id=target_doc_id)
-        if cached:
-            latency_ms = (time.perf_counter() - t0) * 1000
-            record_query(endpoint="/ask", latency_ms=latency_ms, cache_hit=True, doc_id=target_doc_id)
-            return {**cached, "cached": True}
-    
-    try:
-        retrieval_data = retrieve_detailed(q, top_k=top_k, doc_id=target_doc_id)
-        chunks = retrieval_data["chunks"]
-        confidence = retrieval_data["confidence"]
-        confidence_score = retrieval_data["score"]
+@app.delete("/api/item/{id}")
+def discard(id: str, user: User):
+    get(user, id)
+    remove(user, id)
+    return {}
 
-        if not chunks:
-            latency_ms = (time.perf_counter() - t0) * 1000
-            record_query(endpoint="/ask", latency_ms=latency_ms, doc_id=target_doc_id)
-            return {
-                "answer": "No study documents found for this query within the selected scope. Please select 'All Documents' or upload relevant study notes.",
-                "sources": [],
-                "chunks_found": 0,
-                "cached": False,
-                "doc_id": target_doc_id,
-                "confidence": "low",
-                "confidence_score": 0.0
-            }
-        
-        answer = ask_llm(q, chunks, history=parsed_history)
-        result = {
-            "question": q,
-            "answer": answer,
-            "sources": chunks[:top_k],
-            "chunks_found": len(chunks),
-            "doc_id": target_doc_id,
-            "confidence": confidence,
-            "confidence_score": confidence_score
-        }
-        if not parsed_history:
-            set_cached_answer(q, result, doc_id=target_doc_id)
-        
-        latency_ms = (time.perf_counter() - t0) * 1000
-        record_query(endpoint="/ask", latency_ms=latency_ms, doc_id=target_doc_id)
-        return {**result, "cached": False}
-    except Exception as e:
-        latency_ms = (time.perf_counter() - t0) * 1000
-        record_query(endpoint="/ask", latency_ms=latency_ms, doc_id=target_doc_id, status_code=500)
-        raise HTTPException(status_code=500, detail=f"An error occurred: {str(e)}")
 
-@app.get("/cache-stats")
-async def get_cache_stats():
-    return cache_stats()
+@app.post("/api/upload")
+def upload(user: User, file: UploadFile, tasks: BackgroundTasks):
+    throttle("upload:" + user, 25)
+    name = Path(file.filename or "").name[:180]
+    ext = name.rsplit(".", 1)[-1].lower()
+    if ext not in ("pdf", "docx", "pptx", "txt", "md", "jpg", "jpeg", "png"):
+        raise HTTPException(415, "Unsupported file.")
+    raw = file.file.read(10000001)
+    if not raw or len(raw) > 10000000:
+        raise HTTPException(413, "Choose a nonempty file under 10 MB.")
+    check_format(raw, ext)
+    signature = digest_bytes(raw)
+    for row in items(user, "document"):
+        if row["signature"] == signature and not row["status"].startswith("Failed"):
+            return {"id": row["id"]}
+    data = dict(name=name, signature=signature, status="Uploaded")
+    id = enqueue(user, data, raw, ext)
+    if os.getenv("WORKER_MODE") == "bundled":
+        from jobs import wake
 
-@app.get("/observability")
-async def observability_endpoint():
-    """Returns real-time system observability, latency metrics, and query telemetry."""
-    return get_metrics()
+        wake.set()
+    elif os.getenv("WORKER_MODE") != "external":
+        tasks.add_task(process, id)
+    return {"id": id}
 
-@app.post("/ask-stream")
-async def ask_stream(
-    question: str = Form(...),
-    doc_id: Optional[str] = Form(None),
-    history: Optional[str] = Form(None)
-):
-    """Streaming version of /ask with conversation memory and document scoping."""
-    t0 = time.perf_counter()
-    q = question.strip()
-    if not q:
-        raise HTTPException(status_code=400, detail="Question cannot be empty.")
-    
-    target_doc_id = resolve_target_doc_id(doc_id)
 
-    # Input Guardrail Verification
-    guard_result = check_input_guardrails(q)
-    if not guard_result["safe"]:
-        record_query(endpoint="/ask-stream", latency_ms=(time.perf_counter() - t0) * 1000, blocked=True, doc_id=target_doc_id)
-        def blocked_gen():
-            yield guard_result["reason"]
-        return StreamingResponse(blocked_gen(), media_type="text/plain")
+def digest_bytes(raw):
+    import hashlib
 
-    chunks = retrieve(q, doc_id=target_doc_id)
-    if not chunks:
-        record_query(endpoint="/ask-stream", latency_ms=(time.perf_counter() - t0) * 1000, doc_id=target_doc_id)
-        def empty_gen():
-            yield "No study documents found for this query within the selected scope. Please upload a document or select 'All Documents'."
-        return StreamingResponse(empty_gen(), media_type="text/plain")
-    
-    # Parse conversation history
-    parsed_history = []
-    if history:
-        try:
-            parsed_history = json.loads(history)
-            if not isinstance(parsed_history, list):
-                parsed_history = []
-        except Exception:
-            parsed_history = []
+    return hashlib.sha256(raw).hexdigest()
 
-    context = "\n\n---\n\n".join(chunks)
-    system_instruction = f"""{SYSTEM_PROMPT}
 
-Answer the student's questions using ONLY the provided context from their uploaded study materials.
-If the answer is not present or cannot be directly inferred from the context, state:
-"I don't have enough information from your uploaded study documents to answer that."
-Do NOT invent facts outside the context. Maintain helpful educational continuity.
+@app.post("/api/run")
+def execute(goal: Goal, user: User):
+    throttle("run:" + user, 30)
+    check = check_input_guardrails(goal.question)
+    if not check["safe"]:
+        raise HTTPException(422, check["reason"])
+    for id in goal.documents:
+        get(user, id, "document")
+    return StreamingResponse(
+        instrument(execute_run(user, goal)),
+        media_type="text/event-stream",
+        headers={"X-Accel-Buffering": "no"},
+    )
 
-Study Materials Context:
-{context}"""
 
-    messages = [{"role": "system", "content": system_instruction}]
-    if parsed_history:
-        for turn in parsed_history[-6:]:
-            role = turn.get("role")
-            content = turn.get("content", "").strip()
-            if role in ("user", "assistant") and content:
-                messages.append({"role": role, "content": content})
+@app.post("/api/compare")
+def compare(criteria: Criteria, user: User):
+    return compare_catalog(criteria)
 
-    messages.append({
-        "role": "user",
-        "content": f"Student Question: {q}\n\nAnswer grounded only in the study context:"
-    })
 
-    def generate():
-        try:
-            client = get_groq_client()
-            stream = client.chat.completions.create(
-                model="openai/gpt-oss-20b",
-                messages=messages,
-                temperature=0.2,
-                stream=True,
-                timeout=30.0
+class Edit(BaseModel):
+    name: str | None = Field(None, min_length=1, max_length=180)
+    favorite: bool | None = None
+    feedback: Literal["helpful", "unhelpful"] | None = None
+    index: int | None = Field(None, ge=0)
+    answer: str | None = Field(None, max_length=500)
+    rating: Literal["Again", "Hard", "Good", "Easy"] | None = None
+    front: str | None = Field(None, max_length=500)
+    back: str | None = Field(None, max_length=500)
+    date: str | None = Field(None, pattern=r"^\d{4}-\d\d-\d\d$")
+
+
+@app.patch("/api/item/{id}")
+def edit(id: str, e: Edit, user: User):
+    row = get(user, id)
+    kind = row["kind"]
+    row.update(
+        e.model_dump(exclude_none=True, include={"name", "favorite", "feedback"})
+    )
+    if e.index is not None:
+        values = row.get("questions", row.get("tasks", []))
+        if e.index >= len(values):
+            raise HTTPException(422, "Invalid item.")
+        q = values[e.index]
+        if kind == "quiz" and e.answer is not None:
+            result = dict(
+                correct=e.answer.strip().casefold() == q["back"].casefold(),
+                topic=q["source"],
+                quiz=id,
+                index=e.index,
+                answer=e.answer,
             )
-            for chunk in stream:
-                content = chunk.choices[0].delta.content
-                if content:
-                    yield content
-            record_query(endpoint="/ask-stream", latency_ms=(time.perf_counter() - t0) * 1000, doc_id=target_doc_id)
-        except Exception as e:
-            record_query(endpoint="/ask-stream", latency_ms=(time.perf_counter() - t0) * 1000, doc_id=target_doc_id, status_code=500)
-            yield f"\n\n[Error: {str(e)}]"
-    
-    return StreamingResponse(generate(), media_type="text/plain")
+            if q.get("rubric"):
+                from study import words
 
-@app.post("/agent")
-async def agent_endpoint(
-    action: str = Form(...),
-    payload: str = Form(...),
-    num_questions: int = Form(3),
-    doc_id: Optional[str] = Form(None),
-    difficulty: str = Form("medium"),
-    timeframe: str = Form("1 week")
-):
-    """
-    Tool-calling Agent endpoint with optional document scoping and telemetry.
-    Actions supported: 'quiz', 'flashcards', 'study_plan', 'explain', 'summarize'
-    """
-    t0 = time.perf_counter()
-    p = payload.strip()
-    if not p:
-        raise HTTPException(status_code=400, detail="Payload (topic or concept) cannot be empty.")
-    
-    target_doc_id = resolve_target_doc_id(doc_id)
+                keywords = set(q["rubric"])
+                missing = keywords - words(e.answer)
+                coverage = round(1 - len(missing) / len(keywords), 2)
+                result.update(
+                    coverage=coverage, missing=sorted(missing), correct=coverage >= 0.75
+                )
+            if q.get("rubric") and os.getenv("GROQ_API_KEY") and e.answer.strip():
+                from grading import assess
 
-    # Input Guardrail Verification
-    guard_result = check_input_guardrails(p)
-    if not guard_result["safe"]:
-        record_query(endpoint="/agent", latency_ms=(time.perf_counter() - t0) * 1000, blocked=True, doc_id=target_doc_id)
-        return {
-            "error": guard_result["reason"],
-            "blocked": True,
-            "topic": p,
-            "questions": []
-        }
+                throttle("grade:" + user, 20)
+                try:
+                    result.update(assess(q, e.answer))
+                except Exception:
+                    result["assessment"] = "Term coverage fallback"
+            put(user, "attempt", result)
+            return dict(result, **q)
+        if kind == "plan":
+            if e.date:
+                from datetime import date
 
-    try:
-        result = route_agent(
-            action=action, 
-            payload=p, 
-            num_questions=num_questions, 
-            doc_id=target_doc_id,
-            difficulty=difficulty,
-            timeframe=timeframe
+                try:
+                    date.fromisoformat(e.date)
+                except ValueError:
+                    raise HTTPException(422, "Invalid date.")
+                if e.date not in {t["date"] for t in values} or e.date in row.get(
+                    "blocked", []
+                ):
+                    raise HTTPException(
+                        422, "Choose an available study day in the plan."
+                    )
+                used = sum(
+                    t["minutes"] for t in values if t is not q and t["date"] == e.date
+                )
+                if used + q["minutes"] > row.get("capacity", 0):
+                    swap = next(
+                        (
+                            t
+                            for t in values
+                            if t["date"] == e.date
+                            and t["minutes"] == q["minutes"]
+                            and not t["done"]
+                        ),
+                        None,
+                    )
+                    if swap:
+                        swap["date"] = q["date"]
+                        used -= swap["minutes"]
+                if used + q["minutes"] > row.get("capacity", 0):
+                    raise HTTPException(422, "That day is already full.")
+                q["date"] = e.date
+            else:
+                q["done"] = not q["done"]
+        if kind == "deck":
+            if e.front and e.back:
+                q.update(front=e.front, back=e.back)
+            if e.rating:
+                factor = {"Again": 0, "Hard": 1.2, "Good": 2, "Easy": 4}[e.rating]
+                q["interval"] = (
+                    max(1, round(q.get("interval", 1) * factor)) if factor else 0
+                )
+                q["due"] = time.time() + (q["interval"] * 86400 or 60)
+                put(user, "review", dict(deck=id, index=e.index, rating=e.rating))
+    put(user, kind, row, id)
+    return public(row)
+
+
+class Profile(BaseModel):
+    personalize: bool = True
+    reminders: bool = False
+    name: str = Field("", max_length=60)
+    goals: str = Field("", max_length=400)
+    style: str = Field("", max_length=100)
+    exam: str = Field("", max_length=20)
+
+
+@app.post("/api/profile")
+def profile(p: Profile, user: User):
+    if p.exam:
+        from datetime import date
+
+        try:
+            date.fromisoformat(p.exam)
+        except ValueError:
+            raise HTTPException(422, "Invalid exam date.")
+    previous = items(user, "profile")
+    return put(user, "profile", p.model_dump(), previous[0]["id"] if previous else None)
+
+
+@app.delete("/api/history/{kind}")
+def clear_history(kind: Literal["turn", "review", "attempt", "profile"], user: User):
+    with db.begin() as con:
+        check_generation(con, user)
+        con.execute(
+            delete(records).where(
+                records.c.owner == user,
+                records.c.kind.in_([kind, "run"] if kind == "turn" else [kind]),
+            )
         )
-        record_query(endpoint=f"/agent/{action}", latency_ms=(time.perf_counter() - t0) * 1000, doc_id=target_doc_id)
-        return result
-    except Exception as e:
-        record_query(endpoint=f"/agent/{action}", latency_ms=(time.perf_counter() - t0) * 1000, doc_id=target_doc_id, status_code=500)
-        raise HTTPException(status_code=500, detail=f"Agent error: {str(e)}")
+    return {}
+
+
+@app.post("/api/card")
+def card(e: Edit, user: User):
+    if not e.front or not e.back:
+        raise HTTPException(422, "Both sides required.")
+    return put(
+        user,
+        "deck",
+        dict(name=e.name or e.front[:60], questions=[dict(front=e.front, back=e.back)]),
+    )
+
+
+@app.get("/api/evaluation")
+def evaluation(request: Request, user: User):
+    secret = os.getenv("ADMIN_TOKEN", "")
+    if len(secret) < 24 or not secrets.compare_digest(
+        secret, request.headers.get("x-admin", "")
+    ):
+        raise HTTPException(403, "Administrator only.")
+    path = Path(__file__).resolve().parents[1] / "evaluation" / "report.json"
+    return json.loads(path.read_text()) if path.exists() else {}
