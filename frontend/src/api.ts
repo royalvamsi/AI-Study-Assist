@@ -81,7 +81,7 @@ export const filters = {
   days: 30,
   hours: 1,
   certificate: true,
-  projects: true,
-  beginner: true,
+  projects: false,
+  beginner: false,
   topic: "Machine learning",
 };

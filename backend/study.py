@@ -53,7 +53,9 @@ def rank(c: Criteria, catalog=CATALOG):
             (c.beginner, beginner, "Beginner level"),
         ]:
             if required and not actual:
-                reasons.append(label + " missing")
+                reasons.append(
+                    label + (" unverified" if actual is None else " missing")
+                )
         score = (
             None
             if reasons
@@ -116,7 +118,7 @@ def parse_goal(q, defaults):
     for k in ("certificate", "projects", "beginner"):
         if k.rstrip("s") in text:
             data[k] = True
-    for topic in ("python", "machine learning", "sql", "dbms"):
+    for topic in ("python", "machine learning", "sql", "dbms", "generative ai"):
         if topic in text:
             data["topic"] = topic
     return Criteria(**data)

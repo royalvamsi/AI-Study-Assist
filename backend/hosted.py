@@ -2,6 +2,7 @@
 
 import os
 import threading
+import time
 from contextlib import asynccontextmanager
 
 import uvicorn
@@ -18,17 +19,28 @@ def serve():
         raise RuntimeError("PostgreSQL required")
     os.environ["DATABASE_URL"] = url
     command.upgrade(Config("alembic.ini"), "head")
+    from catalog import read_catalog
     from jobs import process, wake
     from main import app
+    from merchant import refresh
     from storage import shared
 
     stop = threading.Event()
+    app.state.worker_tick = time.monotonic()
+
+    def prices():
+        entries = read_catalog(os.environ["CATALOG_PATH"])
+        while not stop.is_set():
+            refresh(entries, shared, stop)
+            stop.wait(3600)
 
     def worker():
         while not stop.is_set():
             try:
                 shared.set("study:worker", "alive", ex=180)
-                if not process():
+                processed = process()
+                app.state.worker_tick = time.monotonic()
+                if not processed:
                     wake.wait(60)
                     wake.clear()
             except Exception:
@@ -39,6 +51,7 @@ def serve():
     async def lifespan(_):
         thread = threading.Thread(target=worker, daemon=True)
         thread.start()
+        threading.Thread(target=prices, daemon=True).start()
         try:
             yield
         finally:

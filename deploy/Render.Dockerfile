@@ -9,7 +9,8 @@ WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends tesseract-ocr poppler-utils && rm -rf /var/lib/apt/lists/* && useradd --create-home study
 COPY backend/requirements.lock .
 RUN pip install --no-cache-dir -r requirements.lock
-COPY backend/*.py ./backend/
+COPY backend/*.py backend/offers.json ./backend/
+ENV CATALOG_PATH=/app/backend/offers.json
 COPY backend/migrations ./backend/migrations
 COPY alembic.ini .
 COPY evaluation/report.json ./evaluation/report.json

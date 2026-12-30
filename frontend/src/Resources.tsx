@@ -7,7 +7,7 @@ export function Matches({ rows }: { rows: any[] }) {
         {rows.length === 0
           ? "No matching listings"
           : rows[0].source
-            ? "Imported catalog · Check offers at the source"
+            ? "Advertised prices · Confirm fees and availability at checkout"
             : "Sample catalog · Fictional courses, prices in INR. No live offers."}
       </p>
       {rows.length > 0 && !rows.some((r) => !r.reasons.length) && (
@@ -35,7 +35,8 @@ export function Matches({ rows }: { rows: any[] }) {
           {r.source && (
             <p>
               <a href={r.source} target="_blank" rel="noreferrer">
-                Source · {r.verified}
+                View course · {r.refreshed ? "Provider update" : "Checked"}{" "}
+                {r.verified}
               </a>{" "}
               · {r.language} {r.prerequisites}
             </p>
@@ -93,9 +94,13 @@ export default function Resources() {
     [rows, show] = useState<any[]>();
   return (
     <>
-      <p>Compare learning options against your time and budget.</p>
+      <p>
+        Compare course prices and study time. Select only the requirements you
+        need.
+      </p>
       <form
         className="surface"
+        onChange={() => show(undefined)}
         onSubmit={async (e) => {
           e.preventDefault();
           show(await api("/compare", c));
@@ -110,9 +115,11 @@ export default function Resources() {
             onChange={(e) => set({ ...c, topic: e.target.value })}
           />
           <datalist id="subjects">
-            {["Machine learning", "SQL", "Python"].map((v) => (
-              <option key={v}>{v}</option>
-            ))}
+            {["Machine learning", "SQL", "Python", "DBMS", "Generative AI"].map(
+              (v) => (
+                <option key={v}>{v}</option>
+              ),
+            )}
           </datalist>
         </label>
         <div className="grid">

@@ -17,6 +17,8 @@ class Coupon(BaseModel):
 
 
 class Listing(BaseModel):
+    merchant_name: str | None = None
+    refreshed: bool = False
     title: str = Field(min_length=2, max_length=180)
     provider: str = Field(min_length=1, max_length=100)
     price: int | None = Field(None, ge=0)
@@ -67,6 +69,11 @@ def compare_catalog(c):
         results = rank(c)
         return order_results(results, c)
     entries = read_catalog(path)
+    if os.getenv("WORKER_MODE") == "bundled":
+        from merchant import updated
+        from storage import shared
+
+        entries = updated(entries, shared)
     return evaluate_entries(c, entries)
 
 
@@ -80,7 +87,9 @@ def evaluate_entries(c, entries):
         latest[key] = x
     results = []
     for key, x in latest.items():
-        if not words(c.topic).intersection(words(" ".join([x.title, *x.topics]))):
+        if not words(c.topic) or not words(c.topic).issubset(
+            words(" ".join([x.title, *x.topics]))
+        ):
             continue
         total, offer = checkout(x, date.today())
         row = rank(
@@ -101,6 +110,8 @@ def evaluate_entries(c, entries):
             continue
         r = row[0]
         r.update(
+            advertised=bool(x.merchant_name),
+            refreshed=x.refreshed,
             list_price=x.price,
             fees=x.fees,
             coupon=offer.code if offer else None,

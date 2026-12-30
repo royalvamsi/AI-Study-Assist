@@ -43,12 +43,12 @@ from storage import (
 from study import Criteria
 from telemetry import instrument
 
+os.environ.setdefault("CATALOG_PATH", str(Path(__file__).with_name("offers.json")))
 production = os.getenv("PRODUCTION") == "1"
 if production:
     if shared is None or os.getenv("COOKIE_SECURE") != "1":
         raise RuntimeError("Production requires Redis and secure cookies.")
-    if os.getenv("WORKER_MODE") != "bundled" or os.getenv("CATALOG_PATH"):
-        read_catalog(os.environ["CATALOG_PATH"])
+    read_catalog(os.environ["CATALOG_PATH"])
 app = FastAPI(
     title="AI Study Assist",
     version="2.0",
@@ -75,6 +75,9 @@ async def boundary(request: Request, call_next):
 
 @app.get("/api/health")
 def health():
+    tick = getattr(app.state, "worker_tick", None)
+    if tick is not None and time.monotonic() - tick > 300:
+        return JSONResponse({"status": "worker unavailable"}, 503)
     return {"status": "online"}
 
 

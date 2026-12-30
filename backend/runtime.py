@@ -261,7 +261,7 @@ def run(owner, g):
                     )
                 )
                 part = (
-                    "Imported catalog • "
+                    "Provider listings • Confirm prices and charges at checkout. "
                     if os.getenv("CATALOG_PATH")
                     else "Sample catalog • "
                 ) + (

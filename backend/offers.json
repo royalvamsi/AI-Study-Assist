@@ -1,0 +1,125 @@
+[
+  {
+    "source": "https://www.guvi.in/courses/programming/python-zero-to-hero/",
+    "merchant_name": "Python Programming Zero to Hero: Complete Python Bootcamp",
+    "title": "Python Zero to Hero",
+    "provider": "HCL GUVI",
+    "price": 1499,
+    "hours": 22,
+    "verified": "2026-12-30",
+    "certificate": true,
+    "beginner": null,
+    "projects": null,
+    "topics": []
+  },
+  {
+    "source": "https://www.guvi.in/courses/machine-learning-and-ai/introduction-to-machine-learning/",
+    "merchant_name": "Introduction to Machine Learning -  AI and ML Fundamentals Course",
+    "title": "Introduction to Machine Learning",
+    "provider": "HCL GUVI",
+    "price": 3499,
+    "hours": 4,
+    "verified": "2026-12-30",
+    "certificate": true,
+    "beginner": null,
+    "projects": null,
+    "topics": []
+  },
+  {
+    "source": "https://www.guvi.in/courses/databases/oracle-sql-database-management/",
+    "merchant_name": "Oracle SQL Complete Course - Database Query and Management",
+    "title": "Oracle SQL Database Management",
+    "provider": "HCL GUVI",
+    "price": 2499,
+    "hours": 17,
+    "verified": "2026-12-30",
+    "certificate": true,
+    "beginner": null,
+    "projects": null,
+    "topics": [
+      "DBMS"
+    ]
+  },
+  {
+    "source": "https://www.guvi.in/courses/machine-learning-and-ai/generative-ai/",
+    "merchant_name": "Generative AI Course: Build AI Apps with LLMs & Generative Models",
+    "title": "Generative AI",
+    "provider": "HCL GUVI",
+    "price": 499,
+    "hours": 6,
+    "verified": "2026-12-30",
+    "certificate": true,
+    "beginner": null,
+    "projects": null,
+    "topics": []
+  },
+  {
+    "source": "https://www.simplilearn.com/free-machine-learning-beginners-course-skillup",
+    "merchant_name": "Free Machine Learning Tutorial for Beginners",
+    "title": "Machine Learning for Beginners",
+    "provider": "Simplilearn SkillUp",
+    "price": 0,
+    "hours": 2,
+    "verified": "2026-12-30",
+    "certificate": true,
+    "beginner": true,
+    "projects": null,
+    "topics": []
+  },
+  {
+    "source": "https://www.simplilearn.com/learn-machine-learning-algorithms-free-course-skillup",
+    "merchant_name": "Free Machine Learning Algorithms Course with Certificate",
+    "title": "Machine Learning Algorithms",
+    "provider": "Simplilearn SkillUp",
+    "price": 0,
+    "hours": 6,
+    "verified": "2026-12-30",
+    "certificate": true,
+    "beginner": true,
+    "projects": true,
+    "topics": []
+  },
+  {
+    "source": "https://www.simplilearn.com/free-python-programming-course-skillup",
+    "merchant_name": "Free Python Course with Certificate Online",
+    "title": "Python Programming for Beginners",
+    "provider": "Simplilearn SkillUp",
+    "price": 0,
+    "hours": 3,
+    "verified": "2026-12-30",
+    "certificate": true,
+    "beginner": true,
+    "projects": null,
+    "topics": []
+  },
+  {
+    "source": "https://www.simplilearn.com/free-online-course-to-learn-sql-basics-skillup",
+    "merchant_name": "SQL Free Course with Certificate",
+    "title": "SQL Basics",
+    "provider": "Simplilearn SkillUp",
+    "price": 0,
+    "hours": 7,
+    "verified": "2026-12-30",
+    "certificate": true,
+    "beginner": null,
+    "projects": null,
+    "topics": [
+      "DBMS"
+    ]
+  },
+  {
+    "source": "https://www.simplilearn.com/free-sql-fundamentals-course-skillup",
+    "merchant_name": "SQL Fundamentals Program for Beginners",
+    "title": "SQL Fundamentals",
+    "provider": "Simplilearn SkillUp",
+    "price": 0,
+    "hours": 1,
+    "verified": "2026-12-30",
+    "certificate": true,
+    "beginner": true,
+    "projects": null,
+    "topics": [
+      "DBMS"
+    ]
+  }
+]
