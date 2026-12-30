@@ -1,0 +1,28 @@
+services:
+  db:
+    restart: unless-stopped
+  redis:
+    restart: unless-stopped
+  worker:
+    environment:
+      REDIS_URL: redis://redis:6379/0
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    pids_limit: 128
+  api:
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    environment:
+      COOKIE_SECURE: "1"
+      PRODUCTION: "1"
+      CATALOG_PATH: /run/catalog.json
+    volumes:
+      - ${CATALOG_FILE:?Set CATALOG_FILE}:/run/catalog.json:ro
+  web:
+    restart: unless-stopped
+    ports: !override
+      - "${HTTPS_BIND:-127.0.0.1:8443}:443"
+    volumes:
+      - ${TLS_DIR:?Set TLS_DIR}:/run/tls:ro
+      - ./deploy/https.conf:/etc/nginx/conf.d/default.conf:ro

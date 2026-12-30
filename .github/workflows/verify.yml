@@ -1,0 +1,56 @@
+name: Verify
+on: [push, pull_request]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: pip install -r backend/requirements.lock ruff
+      - run: ruff check backend/{main,runtime,storage,study,generation,ingest,catalog,jobs,telemetry,evidence,retrieval_cache,grading,provider_errors,runs}.py
+      - run: python -m pytest backend/tests
+      - run: python evaluation/evaluate.py && python evaluation/release.py && python evaluation/experiments.py
+      - run: npm ci && npm run lint && npx tsc && npx vitest run src && npm run build
+        working-directory: frontend
+      - run: npx playwright install --with-deps chromium && npx playwright test
+        working-directory: frontend
+      - name: Test PostgreSQL, Redis, OCR worker and proxy
+        env:
+          POSTGRES_PASSWORD: ci-only
+        run: |
+          set -euo pipefail
+          trap 'docker compose down -v' EXIT
+          docker compose up -d --build
+          python evaluation/stack_smoke.py
+          docker compose exec -T redis redis-cli ping | grep -q PONG
+          (cd frontend && PREVIEW=http://127.0.0.1:8080 STUDY_OCR_TEST=1 npx playwright test)
+          docker compose stop web api worker
+          docker compose exec -T db psql -U study -d study -c "INSERT INTO records (id,kind,owner,data) VALUES ('probe','backup','synthetic','{}')"
+          docker compose exec -T db pg_dump -U study -Fc study > "$RUNNER_TEMP/study.dump"
+          docker compose exec -T db createdb -U study restore_test
+          docker compose exec -T db pg_restore -U study --exit-on-error -d restore_test < "$RUNNER_TEMP/study.dump"
+          test "$(docker compose exec -T db psql -U study -d restore_test -Atc "SELECT kind FROM records WHERE id='probe'")" = backup
+          docker compose run --rm migrate alembic downgrade 001
+          docker compose run --rm migrate alembic upgrade head
+          docker compose run --rm migrate alembic check
+      - name: Check HTTPS, cookies and checkout decisions
+        env:
+          POSTGRES_PASSWORD: ci-disposable
+          COMPOSE_FILE: docker-compose.yml:compose.production.yml
+          COMPOSE_PROJECT_NAME: studyhttpsci
+        run: |
+          set -euo pipefail
+          export TLS_DIR="$(mktemp -d)"
+          export CATALOG_FILE="$TLS_DIR/catalog.json"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost -addext "subjectAltName=IP:127.0.0.1" -keyout "$TLS_DIR/privkey.pem" -out "$TLS_DIR/fullchain.pem"
+          python evaluation/checkout.py
+          python evaluation/fixture.py > "$CATALOG_FILE"
+          trap 'docker compose down -v' EXIT
+          docker compose up -d --build --wait
+          python evaluation/https_load.py
+          (cd frontend && PREVIEW=https://127.0.0.1:8443 STUDY_OCR_TEST=1 npx playwright test)

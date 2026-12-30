@@ -1,0 +1,13 @@
+**
+!backend
+backend/*
+!backend/*.py
+!backend/offers.json
+!alembic.ini
+!backend/migrations
+!backend/migrations/**
+**/__pycache__
+!backend/requirements.lock
+!evaluation
+evaluation/*
+!evaluation/report.json

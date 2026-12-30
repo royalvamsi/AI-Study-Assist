@@ -1,0 +1,6 @@
+{"version": "v2-offline", "scope": "Component fixtures, no live inference", "git": "local working tree", "total": 150, "passed": 150, "unavailable": 0, "p50_ms": 0.2235, "p95_ms": 22.073}
+{"version": "v2-offline", "scope": "Component fixtures, no live inference", "git": "local working tree", "total": 150, "passed": 150, "unavailable": 0, "p50_ms": 0.4245, "p95_ms": 51.815}
+{"version": "v2-offline", "scope": "Component fixtures, no live inference", "git": "local working tree", "total": 150, "passed": 150, "unavailable": 0, "p50_ms": 0.096, "p95_ms": 16.867}
+{"version": "v2-offline", "scope": "Component fixtures, no live inference", "git": "local working tree", "total": 150, "passed": 150, "unavailable": 0, "p50_ms": 0.1535, "p95_ms": 13.305}
+{"version": "v2-offline", "scope": "Component fixtures, no live inference", "git": "local working tree", "total": 150, "passed": 150, "unavailable": 0, "p50_ms": 0.1135, "p95_ms": 12.262}
+{"version": "v2-offline", "scope": "Component fixtures, no live inference", "git": "local working tree", "total": 150, "passed": 150, "unavailable": 0, "p50_ms": 0.146, "p95_ms": 24.031}

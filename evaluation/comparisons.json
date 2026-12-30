@@ -1,0 +1,159 @@
+[
+  {
+    "experiment": "top one versus top two on paired subjects",
+    "cases": 20,
+    "baseline": {
+      "success": 0,
+      "ms_per_case": 0.0998,
+      "misses": [
+        "Compare mitochondria and indexes",
+        "Compare ribosomes and transactions",
+        "Compare chloroplasts and normalization",
+        "Compare osmosis and joins",
+        "Compare enzymes and deadlocks",
+        "Compare indexes and stacks",
+        "Compare transactions and queues",
+        "Compare normalization and heaps",
+        "Compare joins and trees",
+        "Compare deadlocks and graphs",
+        "Compare stacks and precision",
+        "Compare queues and recall",
+        "Compare heaps and regression",
+        "Compare trees and classification",
+        "Compare graphs and clustering",
+        "Compare precision and voltage",
+        "Compare recall and resistance",
+        "Compare regression and gravity",
+        "Compare classification and velocity",
+        "Compare clustering and acceleration"
+      ]
+    },
+    "candidate": {
+      "success": 1,
+      "ms_per_case": 0.11,
+      "misses": []
+    }
+  },
+  {
+    "experiment": "single tool versus multi-tool local routing",
+    "cases": 25,
+    "baseline": {
+      "success": 0,
+      "ms_per_case": 0.0206,
+      "misses": [
+        "Quiz me and plan revision for mitochondria",
+        "Quiz me and plan revision for ribosomes",
+        "Quiz me and plan revision for chloroplasts",
+        "Quiz me and plan revision for osmosis",
+        "Quiz me and plan revision for enzymes",
+        "Quiz me and plan revision for indexes",
+        "Quiz me and plan revision for transactions",
+        "Quiz me and plan revision for normalization",
+        "Quiz me and plan revision for joins",
+        "Quiz me and plan revision for deadlocks",
+        "Quiz me and plan revision for stacks",
+        "Quiz me and plan revision for queues",
+        "Quiz me and plan revision for heaps",
+        "Quiz me and plan revision for trees",
+        "Quiz me and plan revision for graphs",
+        "Quiz me and plan revision for precision",
+        "Quiz me and plan revision for recall",
+        "Quiz me and plan revision for regression",
+        "Quiz me and plan revision for classification",
+        "Quiz me and plan revision for clustering",
+        "Quiz me and plan revision for voltage",
+        "Quiz me and plan revision for resistance",
+        "Quiz me and plan revision for gravity",
+        "Quiz me and plan revision for velocity",
+        "Quiz me and plan revision for acceleration"
+      ]
+    },
+    "candidate": {
+      "success": 1,
+      "ms_per_case": 0.0083,
+      "misses": []
+    }
+  },
+  {
+    "experiment": "standalone versus context-expanded follow-up",
+    "cases": 25,
+    "baseline": {
+      "success": 0,
+      "ms_per_case": 0.0955,
+      "misses": [
+        "mitochondria",
+        "ribosomes",
+        "chloroplasts",
+        "osmosis",
+        "enzymes",
+        "indexes",
+        "transactions",
+        "normalization",
+        "joins",
+        "deadlocks",
+        "stacks",
+        "queues",
+        "heaps",
+        "trees",
+        "graphs",
+        "precision",
+        "recall",
+        "regression",
+        "classification",
+        "clustering",
+        "voltage",
+        "resistance",
+        "gravity",
+        "velocity",
+        "acceleration"
+      ]
+    },
+    "candidate": {
+      "success": 1,
+      "ms_per_case": 0.1136,
+      "misses": []
+    }
+  },
+  {
+    "experiment": "unconstrained versus certificate and project filters",
+    "cases": 9,
+    "baseline": {
+      "success": 0,
+      "ms_per_case": 0.0808,
+      "misses": [
+        "0",
+        "300",
+        "500",
+        "848",
+        "849",
+        "900",
+        "1000",
+        "1200",
+        "1500"
+      ]
+    },
+    "candidate": {
+      "success": 1,
+      "ms_per_case": 0.0552,
+      "misses": []
+    }
+  },
+  {
+    "experiment": "uncached versus warm retrieval",
+    "cases": 25,
+    "baseline": {
+      "success": 0.96,
+      "ms_per_case": 0.1012,
+      "misses": [
+        "velocity"
+      ]
+    },
+    "candidate": {
+      "success": 0.96,
+      "ms_per_case": 0.0089,
+      "misses": [
+        "velocity"
+      ]
+    }
+  }
+]

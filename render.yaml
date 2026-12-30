@@ -1,0 +1,25 @@
+services:
+  - type: keyvalue
+    name: study-cache
+    plan: free
+    region: singapore
+    ipAllowList: []
+    maxmemoryPolicy: noeviction
+  - type: web
+    name: ai-study-assist
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./deploy/Render.Dockerfile
+    healthCheckPath: /api/health
+    autoDeployTrigger: off
+    envVars:
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: study-cache
+          property: connectionString
+      - key: DATABASE_URL
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false

@@ -1,0 +1,177 @@
+{
+  "scores": {
+    "precision": 0.7777777777777778,
+    "recall": 1.0,
+    "rr": 1.0,
+    "ndcg": 1.0,
+    "abstention": 1
+  },
+  "cases": [
+    {
+      "question": "What freezes in December?",
+      "expected": [
+        0
+      ],
+      "actual": [
+        0
+      ],
+      "recall": 1.0,
+      "precision": 1.0,
+      "rr": 1.0,
+      "ndcg": 1.0
+    },
+    {
+      "question": "Which lake contains freshwater?",
+      "expected": [
+        1
+      ],
+      "actual": [
+        1,
+        0
+      ],
+      "recall": 1.0,
+      "precision": 0.5,
+      "rr": 1.0,
+      "ndcg": 1.0
+    },
+    {
+      "question": "Compare depth of Aster and Birch",
+      "expected": [
+        0,
+        1
+      ],
+      "actual": [
+        1,
+        0
+      ],
+      "recall": 1.0,
+      "precision": 1.0,
+      "rr": 1.0,
+      "ndcg": 1.0
+    },
+    {
+      "question": "Which site records wind speed?",
+      "expected": [
+        2
+      ],
+      "actual": [
+        2,
+        3
+      ],
+      "recall": 1.0,
+      "precision": 0.5,
+      "rr": 1.0,
+      "ndcg": 1.0
+    },
+    {
+      "question": "Where is morning rainfall measured?",
+      "expected": [
+        3
+      ],
+      "actual": [
+        3
+      ],
+      "recall": 1.0,
+      "precision": 1.0,
+      "rr": 1.0,
+      "ndcg": 1.0
+    },
+    {
+      "question": "What do teams wear near cliffs?",
+      "expected": [
+        4
+      ],
+      "actual": [
+        4
+      ],
+      "recall": 1.0,
+      "precision": 1.0,
+      "rr": 1.0,
+      "ndcg": 1.0
+    },
+    {
+      "question": "Which channel transmits observations?",
+      "expected": [
+        5
+      ],
+      "actual": [
+        5
+      ],
+      "recall": 1.0,
+      "precision": 1.0,
+      "rr": 1.0,
+      "ndcg": 1.0
+    },
+    {
+      "question": "What powers the relay during daylight?",
+      "expected": [
+        6
+      ],
+      "actual": [
+        6,
+        5
+      ],
+      "recall": 1.0,
+      "precision": 0.5,
+      "rr": 1.0,
+      "ndcg": 1.0
+    },
+    {
+      "question": "How long can reserve batteries power the station?",
+      "expected": [
+        7
+      ],
+      "actual": [
+        7,
+        6
+      ],
+      "recall": 1.0,
+      "precision": 0.5,
+      "rr": 1.0,
+      "ndcg": 1.0
+    },
+    {
+      "question": "What is the salinity of the ocean?",
+      "expected": [],
+      "actual": [],
+      "recall": null,
+      "precision": 0,
+      "rr": 0,
+      "ndcg": null
+    },
+    {
+      "question": "What is the orbital period of Mars?",
+      "expected": [],
+      "actual": [],
+      "recall": null,
+      "precision": 0,
+      "rr": 0,
+      "ndcg": null
+    },
+    {
+      "question": "Who founded the university?",
+      "expected": [],
+      "actual": [],
+      "recall": null,
+      "precision": 0,
+      "rr": 0,
+      "ndcg": null
+    }
+  ],
+  "documents": [
+    "Lake Aster has a depth of 42 metres. It freezes in December.",
+    "Lake Birch has a depth of 17 metres and contains freshwater.",
+    "Research site Cedar records wind speed at noon.",
+    "Research site Delta records rainfall each morning.",
+    "Survey teams must wear helmets near the cliffs.",
+    "The coastal relay transmits observations on channel 14.",
+    "Solar panels power the relay during daylight.",
+    "Reserve batteries power the station for twelve hours."
+  ],
+  "local_asgi": {
+    "concurrency": 6,
+    "requests": 60,
+    "p50_ms": 331.4012499758974,
+    "p95_ms": 690.0559999630786
+  }
+}
